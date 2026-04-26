@@ -1,0 +1,8 @@
+[
+{
+  "directory": "/Users/michal.pavlicek/Programming/cvut_viz/build",
+  "command": "/usr/bin/clang++ -F/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/homebrew/include -g -std=gnu++17 -arch arm64 -o CMakeFiles/viz_app.dir/src/main.cpp.o -c /Users/michal.pavlicek/Programming/cvut_viz/src/main.cpp",
+  "file": "/Users/michal.pavlicek/Programming/cvut_viz/src/main.cpp",
+  "output": "/Users/michal.pavlicek/Programming/cvut_viz/build/CMakeFiles/viz_app.dir/src/main.cpp.o"
+}
+]
