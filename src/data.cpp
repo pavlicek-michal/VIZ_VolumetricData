@@ -10,7 +10,7 @@ std::unique_ptr<VolumeData> loadCTData()
     bool firstRun = true;        // for printing out stats
     for (int sliceNum = 1; sliceNum < NUM_SLICES; sliceNum++)
     {
-        std::string currentFile = std::format("data/cthead-16bit{:03}.png", sliceNum);
+        std::string currentFile = std::format(FILENAME_TEMPLATE, sliceNum);
 
         unsigned short *fileData = stbi_load_16(currentFile.c_str(), &width, &height, &channels, 0);
 
