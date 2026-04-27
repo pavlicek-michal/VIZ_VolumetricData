@@ -1,6 +1,13 @@
 #include <iostream>
 #include <GLFW/glfw3.h>
 #include <OpenGL/gl3.h>
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <format>
 
 #include "data.hpp"
 
@@ -50,13 +57,92 @@ int main()
 
     glTexImage3D(GL_TEXTURE_3D, 0, GL_R16, SLICE_IMAGE_WIDTH, SLICE_IMAGE_HEIGHT, NUM_SLICES, 0, GL_RED, GL_UNSIGNED_SHORT, volume->buffer);
 
+    // BOUNDING BOX
+    float vertices[] = {
+        // Position (x, y, z) Color (r, g, b)
+        -0.5f, -0.5f, -1.0f, 0.0f, 0.0f, 0.0f, // 0: front-bottom-left
+        0.5f, -0.5f, -1.0f, 1.0f, 0.0f, 0.0f,  // 1: front-bottom-right
+        0.5f, 0.5f, -1.0f, 1.0f, 1.0f, 0.0f,   // 2: front-top-right
+        -0.5f, 0.5f, -1.0f, 0.0f, 1.0f, 0.0f,  // 3: front-top-left
+        -0.5f, -0.5f, 1.0f, 0.0f, 0.0f, 1.0f,  // 4: back-bottom-left
+        0.5f, -0.5f, 1.0f, 1.0f, 0.0f, 1.0f,   // 5: back-bottom-right
+        0.5f, 0.5f, 1.0f, 1.0f, 1.0f, 1.0f,    // 6: back-top-right
+        -0.5f, 0.5f, 1.0f, 0.0f, 1.0f, 1.0f    // 7: back-top-left
+    };
+
+    unsigned int indices[] = {
+        0, 1, 2, 2, 3, 0, // Front face
+        4, 5, 6, 6, 7, 4, // Back face
+        4, 0, 3, 3, 7, 4, // Left face
+        1, 5, 6, 6, 2, 1, // Right face
+        3, 2, 6, 6, 7, 3, // Top face
+        4, 5, 1, 1, 0, 4  // Bottom face
+    };
+
+    unsigned int VAO, VBO, EBO;
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
+    glGenBuffers(1, &EBO);
+
+    glBindVertexArray(VAO);
+
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
+
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void *)0);
+    glEnableVertexAttribArray(0);
+
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void *)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+
+    // SHADERS
+    std::string vertSourceStr = loadShaderSource("shaders/shader.vert");
+    std::string fragSourceStr = loadShaderSource("shaders/shader.frag");
+    const char *vertSource = vertSourceStr.c_str();
+    const char *fragSource = fragSourceStr.c_str();
+
+    unsigned int vertexShader = glCreateShader(GL_VERTEX_SHADER);
+    glShaderSource(vertexShader, 1, &vertSource, NULL);
+    glCompileShader(vertexShader);
+
+    unsigned int fragmentShader = glCreateShader(GL_FRAGMENT_SHADER);
+    glShaderSource(fragmentShader, 1, &fragSource, NULL);
+    glCompileShader(fragmentShader);
+
+    unsigned int shaderProgram = glCreateProgram();
+    glAttachShader(shaderProgram, vertexShader);
+    glAttachShader(shaderProgram, fragmentShader);
+    glLinkProgram(shaderProgram);
+
+    glDeleteShader(vertexShader);
+    glDeleteShader(fragmentShader);
+
+    glBindVertexArray(0);
     while (!glfwWindowShouldClose(window))
     {
         if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
             glfwSetWindowShouldClose(window, true);
 
         glClearColor(0.2f, 0.2f, 0.2f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glEnable(GL_DEPTH_TEST);
+
+        glUseProgram(shaderProgram);
+
+        glm::mat4 model = glm::mat4(1.0f);
+        model = glm::rotate(model, (float)glfwGetTime() * 0.5f, glm::vec3(0.0f, 1.0f, 0.0f));
+        glm::mat4 view = glm::lookAt(glm::vec3(0.0f, 0.0f, 3.5f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+        glm::mat4 projection = glm::perspective(glm::radians(45.0f), (float)SCR_WIDTH / (float)SCR_HEIGHT, 0.1f, 100.0f);
+        glm::mat4 mvp = projection * view * model;
+
+        int mvpLoc = glGetUniformLocation(shaderProgram, "uMVP");
+        glUniformMatrix4fv(mvpLoc, 1, GL_FALSE, glm::value_ptr(mvp));
+
+        glBindVertexArray(VAO);
+        glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
 
         glfwSwapBuffers(window);
         glfwPollEvents();

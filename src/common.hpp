@@ -5,6 +5,8 @@
 #include <iostream>
 #include <format>
 #include <string_view>
+#include <fstream>
+#include <sstream>
 
 const int NUM_SLICES = 113;
 const int SLICE_IMAGE_WIDTH = 256;
@@ -49,5 +51,7 @@ struct StatusVisuals
  * @param details Additional details or context for the log message
  */
 void print(LogStatus status, LogSystem system, std::string msg, std::string details);
+
+std::string loadShaderSource(const std::string &filePath);
 
 #endif // __COMMON_HPP__

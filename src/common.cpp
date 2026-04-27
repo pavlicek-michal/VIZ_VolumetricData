@@ -55,3 +55,17 @@ void print(LogStatus status, LogSystem system, std::string msg, std::string deta
         std::exit(EXIT_FAILURE);
     }
 }
+
+std::string loadShaderSource(const std::string &filePath)
+{
+    std::ifstream file(filePath);
+    if (!file.is_open())
+    {
+        print(LogStatus::ERROR, LogSystem::IO, "Could not open shader file", filePath);
+        return "";
+    }
+
+    std::stringstream buffer;
+    buffer << file.rdbuf();
+    return buffer.str();
+}
