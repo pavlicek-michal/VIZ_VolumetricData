@@ -1,3 +1,0 @@
-/Users/michal.pavlicek/Programming/cvut_viz/build/CMakeFiles/viz_app.dir
-/Users/michal.pavlicek/Programming/cvut_viz/build/CMakeFiles/edit_cache.dir
-/Users/michal.pavlicek/Programming/cvut_viz/build/CMakeFiles/rebuild_cache.dir
