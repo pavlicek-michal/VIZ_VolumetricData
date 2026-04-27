@@ -1,6 +1,8 @@
 #include <iostream>
 #include <GLFW/glfw3.h>
 
+#include "data.hpp"
+
 const unsigned int SCR_WIDTH = 800;
 const unsigned int SCR_HEIGHT = 600;
 
@@ -25,6 +27,13 @@ int main()
         return -1;
     }
     glfwMakeContextCurrent(window);
+
+    // LOADING CT DATA
+    print(LogStatus::INFO, LogSystem::IO, "Loading .png CT data...", "");
+
+    std::unique_ptr<VolumeData> volume = loadCTData();
+
+    print(LogStatus::SUCCESS, LogSystem::IO, "Finished loading .png CT data", std::format("total_slices: {}", NUM_SLICES));
 
     while (!glfwWindowShouldClose(window))
     {
