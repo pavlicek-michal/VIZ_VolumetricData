@@ -1,5 +1,6 @@
 #include <iostream>
 #include <GLFW/glfw3.h>
+#include <OpenGL/gl3.h>
 
 #include "data.hpp"
 
@@ -34,6 +35,20 @@ int main()
     std::unique_ptr<VolumeData> volume = loadCTData();
 
     print(LogStatus::SUCCESS, LogSystem::IO, "Finished loading .png CT data", std::format("total_slices: {}", NUM_SLICES));
+
+    // 3D TEXTURE CREATION
+    GLuint volumeTexture;
+    glGenTextures(1, &volumeTexture);
+    glBindTexture(GL_TEXTURE_3D, volumeTexture);
+
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+
+    glTexImage3D(GL_TEXTURE_3D, 0, GL_R16, SLICE_IMAGE_WIDTH, SLICE_IMAGE_HEIGHT, NUM_SLICES, 0, GL_RED, GL_UNSIGNED_SHORT, volume->buffer);
 
     while (!glfwWindowShouldClose(window))
     {

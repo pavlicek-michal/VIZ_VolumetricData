@@ -18,7 +18,9 @@ public:
 };
 
 /**
- * Loads ct scan data into RAM
+ * Loads ct scan data into RAM.
+ * The data is stored in a 1D array, which is uploaded to the GPU later as a 3D texture.
+ * @return A unique pointer to the loaded volume data.
  */
 std::unique_ptr<VolumeData> loadCTData();
 
