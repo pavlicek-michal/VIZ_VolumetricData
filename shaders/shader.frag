@@ -54,9 +54,7 @@ void main() {
   Hit hit = intersectAABB(ray, boxMin, boxMax);
 
   // ray marching
-  vec3 path = hit.far - hit.near;
-
-  const int numSteps = 100;
+  const int numSteps = 2000;
   vec3 accumulatedColor = vec3(0.0);
 
   vec3 texStart = vTexCoord;
@@ -65,7 +63,7 @@ void main() {
 
   vec3 currTex = texStart;
   for (int currStep = 0; currStep < numSteps; currStep++) {
-    float density = texture(uVolumeData, currTex).r * 5;
+    float density = texture(uVolumeData, currTex).r;
 
     vec3 color = vec3(density);
     accumulatedColor += color * density;
