@@ -60,14 +60,14 @@ int main()
     // BOUNDING BOX
     float vertices[] = {
         // Position (x, y, z) Color (r, g, b)
-        -0.5f, -0.5f, -1.0f, 0.0f, 0.0f, 0.0f, // 0: front-bottom-left
-        0.5f, -0.5f, -1.0f, 1.0f, 0.0f, 0.0f,  // 1: front-bottom-right
-        0.5f, 0.5f, -1.0f, 1.0f, 1.0f, 0.0f,   // 2: front-top-right
-        -0.5f, 0.5f, -1.0f, 0.0f, 1.0f, 0.0f,  // 3: front-top-left
-        -0.5f, -0.5f, 1.0f, 0.0f, 0.0f, 1.0f,  // 4: back-bottom-left
-        0.5f, -0.5f, 1.0f, 1.0f, 0.0f, 1.0f,   // 5: back-bottom-right
-        0.5f, 0.5f, 1.0f, 1.0f, 1.0f, 1.0f,    // 6: back-top-right
-        -0.5f, 0.5f, 1.0f, 0.0f, 1.0f, 1.0f    // 7: back-top-left
+        -0.5f, -0.5f, -0.44f, 0.0f, 0.0f, 0.0f, // 0: front-bottom-left
+        0.5f, -0.5f, -0.44f, 1.0f, 0.0f, 0.0f,  // 1: front-bottom-right
+        0.5f, 0.5f, -0.44f, 1.0f, 1.0f, 0.0f,   // 2: front-top-right
+        -0.5f, 0.5f, -0.44f, 0.0f, 1.0f, 0.0f,  // 3: front-top-left
+        -0.5f, -0.5f, 0.44f, 0.0f, 0.0f, 1.0f,  // 4: back-bottom-left
+        0.5f, -0.5f, 0.44f, 1.0f, 0.0f, 1.0f,   // 5: back-bottom-right
+        0.5f, 0.5f, 0.44f, 1.0f, 1.0f, 1.0f,    // 6: back-top-right
+        -0.5f, 0.5f, 0.44f, 0.0f, 1.0f, 1.0f    // 7: back-top-left
     };
 
     unsigned int indices[] = {
@@ -117,6 +117,28 @@ int main()
     glAttachShader(shaderProgram, fragmentShader);
     glLinkProgram(shaderProgram);
 
+    // check that shaders compiled and linked successfully
+    int success;
+    char infoLog[512];
+    glGetShaderiv(vertexShader, GL_COMPILE_STATUS, &success);
+    if (!success)
+    {
+        glGetShaderInfoLog(vertexShader, 512, NULL, infoLog);
+        print(LogStatus::ERROR, LogSystem::SHADER, "Vertex shader compilation failed", infoLog);
+    }
+    glGetShaderiv(fragmentShader, GL_COMPILE_STATUS, &success);
+    if (!success)
+    {
+        glGetShaderInfoLog(fragmentShader, 512, NULL, infoLog);
+        print(LogStatus::ERROR, LogSystem::SHADER, "Fragment shader compilation failed", infoLog);
+    }
+    glGetProgramiv(shaderProgram, GL_LINK_STATUS, &success);
+    if (!success)
+    {
+        glGetProgramInfoLog(shaderProgram, 512, NULL, infoLog);
+        print(LogStatus::ERROR, LogSystem::SHADER, "Shader linking failed", infoLog);
+    }
+
     glDeleteShader(vertexShader);
     glDeleteShader(fragmentShader);
 
@@ -132,7 +154,7 @@ int main()
 
         glUseProgram(shaderProgram);
 
-        glm::vec3 cameraPos = glm::vec3(0.0f, 0.0f, 3.5f);
+        glm::vec3 cameraPos = glm::vec3(0.0f, 0.0f, 2.0f);
 
         glm::mat4 model = glm::mat4(1.0f);
         model = glm::rotate(model, (float)glfwGetTime() * 0.5f, glm::vec3(0.0f, 1.0f, 0.0f));

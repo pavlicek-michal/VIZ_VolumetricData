@@ -41,11 +41,20 @@ Hit intersectAABB(Ray ray, vec3 boxMin, vec3 boxMax) {
   return hit;
 }
 
+vec4 transferFunction(float d) {
+  if (d <= 0.1)
+    return vec4(0.0);
+  if (d <= 0.4)
+    return vec4(0.8, 0.6, 0.4, 0.05);
+  return vec4(1.0, 1.0, 1.0, 0.5);
+}
+
 void main() {
   // defines the box containing the ct head data. same values as vertices in
   // main.cpp
-  vec3 boxMin = vec3(-0.5, -0.5, -1.0);
-  vec3 boxMax = vec3(0.5, 0.5, 1.0);
+  vec3 boxMin = vec3(-0.5, -0.5, -0.44);
+  vec3 boxMax = vec3(0.5, 0.5, 0.44);
+  vec3 boxSize = boxMax - boxMin;
 
   // calculate ray from camera to the current pixel
   Ray ray = Ray(uCameraPos, normalize(vPos - uCameraPos));
@@ -54,24 +63,31 @@ void main() {
   Hit hit = intersectAABB(ray, boxMin, boxMax);
 
   // ray marching
-  const int numSteps = 2000;
-  vec3 accumulatedColor = vec3(0.0);
+  const int numSteps = 128;
 
-  vec3 texStart = vTexCoord;
-  vec3 texEnd = (hit.far - vec3(-0.5, -0.5, -1.0)) / vec3(1.0, 1.0, 2.0);
-  vec3 texStep = (texEnd - texStart) / float(numSteps);
+  vec3 texStart = (hit.near - boxMin) / boxSize;
+  vec3 texEnd = (hit.far - boxMin) / boxSize;
+
+  vec3 texDir = (texEnd - texStart);
+  vec3 texStep = texDir / float(numSteps);
 
   vec3 currTex = texStart;
+  vec4 accumulatedColor = vec4(0.0);
   for (int currStep = 0; currStep < numSteps; currStep++) {
-    float density = texture(uVolumeData, currTex).r;
+    float rawDensity = texture(uVolumeData, currTex).r;
 
-    vec3 color = vec3(density);
-    accumulatedColor += color * density;
+    // Data are in range 0...3272 (as it is said in the slides), but OpenGL
+    // loads them to 16bit (65536 values) variable
+    float density = rawDensity * (65535.0 / 3272.0);
+
+    vec4 sampleColor = transferFunction(density);
+    float alphaWeight = (1.0 - accumulatedColor.a) * sampleColor.a;
+
+    accumulatedColor.rgb += alphaWeight * sampleColor.rgb;
+    accumulatedColor.a += alphaWeight;
 
     currTex += texStep;
   }
 
-  // FragColor = vec4(vPos, 1.0);
-  // FragColor = vec4(hit.near, 1.0);
-  FragColor = vec4(accumulatedColor, 1.0);
+  FragColor = vec4(accumulatedColor.rgb, 1.0);
 }
