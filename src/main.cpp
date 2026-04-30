@@ -148,6 +148,12 @@ int main()
         int cameraPosLoc = glGetUniformLocation(shaderProgram, "uCameraPos");
         glUniform3fv(cameraPosLoc, 1, glm::value_ptr(objectCameraPos));
 
+        // load the texture into the shader
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_3D, volumeTexture);
+        int volumeTexLoc = glGetUniformLocation(shaderProgram, "uVolumeData");
+        glUniform1i(volumeTexLoc, 0);
+
         glBindVertexArray(VAO);
         glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
 
