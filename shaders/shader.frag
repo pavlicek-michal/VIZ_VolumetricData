@@ -7,6 +7,11 @@ out vec4 FragColor;
 
 uniform vec3 uCameraPos;
 uniform sampler3D uVolumeData;
+uniform sampler1D uTransferFunction; 
+
+uniform int uMode;
+uniform float uKt; // Bruckner depth
+uniform float uKs; // Bruckner sharpness
 
 struct Ray {
   vec3 origin;
@@ -17,6 +22,18 @@ struct Hit {
   vec3 near;
   vec3 far;
 };
+
+// get gradient analytically by computing partial differentiations numerically
+vec3 computeGradient(vec3 texCoord) {
+    float h = 1.0 / 128.0; 
+    float v0 = texture(uVolumeData, texCoord).r;
+    float dx = texture(uVolumeData, texCoord + vec3(h, 0, 0)).r - v0;
+    float dy = texture(uVolumeData, texCoord + vec3(0, h, 0)).r - v0;
+    float dz = texture(uVolumeData, texCoord + vec3(0, 0, h)).r - v0;
+    
+    // avoid close to 0
+    return vec3(dx, dy, dz) * 50.0; 
+}
 
 /**
  * Implementing Slab method from GitHub DomNomNom
@@ -50,44 +67,68 @@ vec4 transferFunction(float d) {
 }
 
 void main() {
-  // defines the box containing the ct head data. same values as vertices in
-  // main.cpp
-  vec3 boxMin = vec3(-0.5, -0.5, -0.44);
-  vec3 boxMax = vec3(0.5, 0.5, 0.44);
-  vec3 boxSize = boxMax - boxMin;
+    vec3 boxMin = vec3(-0.5, -0.5, -0.44);
+    vec3 boxMax = vec3(0.5, 0.5, 0.44);
+    
+    Ray ray = Ray(uCameraPos, normalize(vPos - uCameraPos));
+    Hit hit = intersectAABB(ray, boxMin, boxMax);
 
-  // calculate ray from camera to the current pixel
-  Ray ray = Ray(uCameraPos, normalize(vPos - uCameraPos));
+    const int numSteps = 128;
+    vec3 texStart = (hit.near - boxMin) / (boxMax - boxMin);
+    vec3 texEnd = (hit.far - boxMin) / (boxMax - boxMin);
+    vec3 texStep = (texEnd - texStart) / float(numSteps);
 
-  // intersect ray with the box
-  Hit hit = intersectAABB(ray, boxMin, boxMax);
+    vec3 currTex = texStart;
+    vec4 acc = vec4(0.0);
+    float accImportance = 0.0; // for importance aware 
 
-  // ray marching
-  const int numSteps = 128;
+for (int i = 0; i < numSteps; i++) {
+        float rawDensity = texture(uVolumeData, currTex).r;
+        
+        // Scale density BEFORE using transfer function
+        float density = rawDensity * (65535.0 / 3272.0); 
+        
+        vec4 color = transferFunction(density);
+        
+        // Empty space skipping now works correctly
+        if (color.a > 0.01) {
+            vec3 grad = computeGradient(currTex);
+            float gradMag = length(grad);
+            
+            float currentAlpha = color.a;
 
-  vec3 texStart = (hit.near - boxMin) / boxSize;
-  vec3 texEnd = (hit.far - boxMin) / boxSize;
+            // METHOD CHOOSING
+            if (uMode == 0) {
+                // DVR - standard front-to-back, no alpha modification
+            }
+            else if (uMode == 1) { 
+                vec3 L = normalize(uCameraPos - vPos);
+                vec3 N = (gradMag > 0.0) ? normalize(grad) : vec3(0.0, 0.0, 1.0);
+                float shading = max(dot(N, L), 0.0);
+                float dist = length(currTex - vec3(0.5));
+                
+                // Bruckner modulation
+                float modulation = pow(clamp(gradMag, 0.0, 1.0), uKt * shading * (1.0 - dist) * (1.0 - acc.a));
+                currentAlpha *= modulation;
+            }
+            else if (uMode == 2) { 
+                // IMPORTANCE-AWARE
+                // TODO
+            }
+            else if (uMode == 3) { 
+                // CLEARVIEW
+                // TODO
+            }
 
-  vec3 texDir = (texEnd - texStart);
-  vec3 texStep = texDir / float(numSteps);
+            // Standard Front-to-back composition
+            float weight = (1.0 - acc.a) * currentAlpha;
+            acc.rgb += weight * color.rgb;
+            acc.a += weight;
+        }
 
-  vec3 currTex = texStart;
-  vec4 accumulatedColor = vec4(0.0);
-  for (int currStep = 0; currStep < numSteps; currStep++) {
-    float rawDensity = texture(uVolumeData, currTex).r;
+        if (acc.a >= 0.95) break; 
+        currTex += texStep;
+    }
 
-    // Data are in range 0...3272 (as it is said in the slides), but OpenGL
-    // loads them to 16bit (65536 values) variable
-    float density = rawDensity * (65535.0 / 3272.0);
-
-    vec4 sampleColor = transferFunction(density);
-    float alphaWeight = (1.0 - accumulatedColor.a) * sampleColor.a;
-
-    accumulatedColor.rgb += alphaWeight * sampleColor.rgb;
-    accumulatedColor.a += alphaWeight;
-
-    currTex += texStep;
-  }
-
-  FragColor = vec4(accumulatedColor.rgb, 1.0);
+    FragColor = vec4(acc.rgb, 1.0);
 }

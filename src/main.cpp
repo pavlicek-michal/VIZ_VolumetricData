@@ -20,6 +20,9 @@
 const unsigned int SCR_WIDTH = 800;
 const unsigned int SCR_HEIGHT = 600;
 
+enum VisualisationMode {DVR = 0, BRUCKNER = 1, IMPORTANCE =2, CLEARVIEW=3 };
+int currentMode = DVR;
+
 int main()
 {
     if (!glfwInit())
@@ -154,6 +157,30 @@ int main()
     glDeleteShader(fragmentShader);
 
     glBindVertexArray(0);
+
+
+    //////
+    GLuint tfTexture;
+    glGenTextures(1, &tfTexture);
+    glBindTexture(GL_TEXTURE_1D, tfTexture);
+
+    // Simple TF data: 256 points, each RGBA
+    float tfData[256 * 4];
+    for (int i = 0; i < 256; ++i) {
+        float t = i / 255.0f;
+        tfData[i * 4 + 0] = t;        // R
+        tfData[i * 4 + 1] = t * 0.5f; // G
+        tfData[i * 4 + 2] = 1.0f - t; // B
+        tfData[i * 4 + 3] = (t > 0.1f) ? t * 0.5f : 0.0f; // Alpha
+    }
+
+    glTexImage1D(GL_TEXTURE_1D, 0, GL_RGBA, 256, 0, GL_RGBA, GL_FLOAT, tfData);
+    glTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    //////
+
+    // rendering loop
     while (!glfwWindowShouldClose(window))
     {
         if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
@@ -181,6 +208,21 @@ int main()
 
         int cameraPosLoc = glGetUniformLocation(shaderProgram, "uCameraPos");
         glUniform3fv(cameraPosLoc, 1, glm::value_ptr(objectCameraPos));
+
+/////////
+        // set current mode
+        int modeLoc = glGetUniformLocation(shaderProgram, "uMode");
+        glUniform1i(modeLoc, currentMode);
+        // parameters for Bruckner
+        glUniform1f(glGetUniformLocation(shaderProgram, "uKt"), 1.0f);
+        glUniform1f(glGetUniformLocation(shaderProgram, "uKs"), 0.5f);
+
+
+        glActiveTexture(GL_TEXTURE1); // Volume je na GL_TEXTURE0
+        glBindTexture(GL_TEXTURE_1D, tfTexture);
+        glUniform1i(glGetUniformLocation(shaderProgram, "uTransferFunction"), 1);
+        
+/////////
 
         // load the texture into the shader
         glActiveTexture(GL_TEXTURE0);
