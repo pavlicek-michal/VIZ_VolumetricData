@@ -29,6 +29,8 @@ std::string systemToString(LogSystem system)
         return "APP";
     case LogSystem::UI:
         return "UI";
+    case LogSystem::SHADER:
+        return "SHADER";
     default:
         return "UNKNOWN";
     }

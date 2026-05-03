@@ -71,14 +71,14 @@ int main()
     // BOUNDING BOX
     float vertices[] = {
         // Position (x, y, z) Color (r, g, b)
-        -0.5f, -0.5f, -1.0f, 0.0f, 0.0f, 0.0f, // 0: front-bottom-left
-        0.5f, -0.5f, -1.0f, 1.0f, 0.0f, 0.0f,  // 1: front-bottom-right
-        0.5f, 0.5f, -1.0f, 1.0f, 1.0f, 0.0f,   // 2: front-top-right
-        -0.5f, 0.5f, -1.0f, 0.0f, 1.0f, 0.0f,  // 3: front-top-left
-        -0.5f, -0.5f, 1.0f, 0.0f, 0.0f, 1.0f,  // 4: back-bottom-left
-        0.5f, -0.5f, 1.0f, 1.0f, 0.0f, 1.0f,   // 5: back-bottom-right
-        0.5f, 0.5f, 1.0f, 1.0f, 1.0f, 1.0f,    // 6: back-top-right
-        -0.5f, 0.5f, 1.0f, 0.0f, 1.0f, 1.0f    // 7: back-top-left
+        -0.5f, -0.5f, -0.44f, 0.0f, 0.0f, 0.0f, // 0: front-bottom-left
+        0.5f, -0.5f, -0.44f, 1.0f, 0.0f, 0.0f,  // 1: front-bottom-right
+        0.5f, 0.5f, -0.44f, 1.0f, 1.0f, 0.0f,   // 2: front-top-right
+        -0.5f, 0.5f, -0.44f, 0.0f, 1.0f, 0.0f,  // 3: front-top-left
+        -0.5f, -0.5f, 0.44f, 0.0f, 0.0f, 1.0f,  // 4: back-bottom-left
+        0.5f, -0.5f, 0.44f, 1.0f, 0.0f, 1.0f,   // 5: back-bottom-right
+        0.5f, 0.5f, 0.44f, 1.0f, 1.0f, 1.0f,    // 6: back-top-right
+        -0.5f, 0.5f, 0.44f, 0.0f, 1.0f, 1.0f    // 7: back-top-left
     };
 
     unsigned int indices[] = {
@@ -128,6 +128,28 @@ int main()
     glAttachShader(shaderProgram, fragmentShader);
     glLinkProgram(shaderProgram);
 
+    // check that shaders compiled and linked successfully
+    int success;
+    char infoLog[512];
+    glGetShaderiv(vertexShader, GL_COMPILE_STATUS, &success);
+    if (!success)
+    {
+        glGetShaderInfoLog(vertexShader, 512, NULL, infoLog);
+        print(LogStatus::ERROR, LogSystem::SHADER, "Vertex shader compilation failed", infoLog);
+    }
+    glGetShaderiv(fragmentShader, GL_COMPILE_STATUS, &success);
+    if (!success)
+    {
+        glGetShaderInfoLog(fragmentShader, 512, NULL, infoLog);
+        print(LogStatus::ERROR, LogSystem::SHADER, "Fragment shader compilation failed", infoLog);
+    }
+    glGetProgramiv(shaderProgram, GL_LINK_STATUS, &success);
+    if (!success)
+    {
+        glGetProgramInfoLog(shaderProgram, 512, NULL, infoLog);
+        print(LogStatus::ERROR, LogSystem::SHADER, "Shader linking failed", infoLog);
+    }
+
     glDeleteShader(vertexShader);
     glDeleteShader(fragmentShader);
 
@@ -143,14 +165,28 @@ int main()
 
         glUseProgram(shaderProgram);
 
+        glm::vec3 cameraPos = glm::vec3(0.0f, 0.0f, 2.0f);
+
         glm::mat4 model = glm::mat4(1.0f);
         model = glm::rotate(model, (float)glfwGetTime() * 0.5f, glm::vec3(0.0f, 1.0f, 0.0f));
-        glm::mat4 view = glm::lookAt(glm::vec3(0.0f, 0.0f, 3.5f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+        model = glm::rotate(model, glm::radians(90.0f), glm::vec3(1.0f, 0.0f, 0.0f));
+        glm::mat4 view = glm::lookAt(cameraPos, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
         glm::mat4 projection = glm::perspective(glm::radians(45.0f), (float)SCR_WIDTH / (float)SCR_HEIGHT, 0.1f, 100.0f);
         glm::mat4 mvp = projection * view * model;
 
+        glm::vec3 objectCameraPos = glm::vec3(glm::inverse(model) * glm::vec4(cameraPos, 1.0f));
+
         int mvpLoc = glGetUniformLocation(shaderProgram, "uMVP");
         glUniformMatrix4fv(mvpLoc, 1, GL_FALSE, glm::value_ptr(mvp));
+
+        int cameraPosLoc = glGetUniformLocation(shaderProgram, "uCameraPos");
+        glUniform3fv(cameraPosLoc, 1, glm::value_ptr(objectCameraPos));
+
+        // load the texture into the shader
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_3D, volumeTexture);
+        int volumeTexLoc = glGetUniformLocation(shaderProgram, "uVolumeData");
+        glUniform1i(volumeTexLoc, 0);
 
         glBindVertexArray(VAO);
         glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);

@@ -25,7 +25,8 @@ enum class LogSystem
     IO,
     GPU,
     APP,
-    UI
+    UI,
+    SHADER
 };
 
 #define RESET "\033[0m"
