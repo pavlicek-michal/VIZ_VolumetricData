@@ -29,4 +29,16 @@ elseif(WIN32)
     target_include_directories(viz_app PRIVATE ${GLEW_INCLUDE_DIRS})
 endif()
 
+set(HOOK_SOURCE "${CMAKE_SOURCE_DIR}/scripts/pre-commit-hook.sh")
+set(HOOK_DEST "${CMAKE_SOURCE_DIR}/.git/hooks/pre-commit")
+
+if(EXISTS "${HOOK_SOURCE}" AND EXISTS "${CMAKE_SOURCE_DIR}/.git")
+    message(STATUS "Installing git pre-commit hook...")
+    configure_file("${HOOK_SOURCE}" "${HOOK_DEST}" COPYONLY)
+    
+    execute_process(COMMAND chmod +x "${HOOK_DEST}")
+else()
+    message(WARNING "Pre-commit hook source NOT found at ${HOOK_SOURCE}. Hook not installed.")
+endif()
+
 set_target_properties(viz_app PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/..")

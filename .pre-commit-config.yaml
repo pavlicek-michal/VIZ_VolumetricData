@@ -1,0 +1,6 @@
+repos:
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: v18.1.8 # Match this to your installed clang-format version
+    hooks:
+      - id: clang-format
+        args: ["-i"] # This tells it to actually fix the files automatically

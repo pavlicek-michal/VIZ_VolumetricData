@@ -8,9 +8,10 @@ out vec3 vTexCoord;
 
 uniform mat4 uMVP;
 
-void main() {
-  gl_Position = uMVP * vec4(aPos, 1.0);
+void main()
+{
+	gl_Position = uMVP * vec4(aPos, 1.0);
 
-  vPos = aPos;
-  vTexCoord = aColor;
+	vPos = aPos;
+	vTexCoord = aColor;
 }
