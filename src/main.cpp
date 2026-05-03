@@ -41,22 +41,22 @@ void key_callback(GLFWwindow *window, int key, int scancode, int action, int mod
 		if (key == GLFW_KEY_1)
 		{
 			currentMode = DVR;
-			std::cout << "Mode changed to: DVR (0)" << std::endl;
+			print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "DVR (0)");
 		}
 		else if (key == GLFW_KEY_2)
 		{
 			currentMode = BRUCKNER;
-			std::cout << "Mode changed to: BRUCKNER (1)" << std::endl;
+			print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "BRUCKNER (1)");
 		}
 		else if (key == GLFW_KEY_3)
 		{
 			currentMode = IMPORTANCE;
-			std::cout << "Mode changed to: IMPORTANCE (2)" << std::endl;
+			print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "IMPORTANCE (2)");
 		}
 		else if (key == GLFW_KEY_4)
 		{
 			currentMode = CLEARVIEW;
-			std::cout << "Mode changed to: CLEARVIEW (3)" << std::endl;
+			print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "CLEARVIEW (3)");
 		}
 	}
 }

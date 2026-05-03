@@ -73,12 +73,17 @@ vec4 transferFunction(float d)
 
 void main()
 {
+	// defines the box containing the ct head data. same values as vertices in
+	// main.cpp
 	vec3 boxMin = vec3(-0.5, -0.5, -0.44);
 	vec3 boxMax = vec3(0.5, 0.5, 0.44);
 
+	// calculate ray from camera to the current pixel
 	Ray ray = Ray(uCameraPos, normalize(vPos - uCameraPos));
+	// intersect ray with the box
 	Hit hit = intersectAABB(ray, boxMin, boxMax);
 
+	// ray marching
 	const int numSteps = 128;
 	vec3 texStart = (hit.near - boxMin) / (boxMax - boxMin);
 	vec3 texEnd = (hit.far - boxMin) / (boxMax - boxMin);
@@ -92,7 +97,8 @@ void main()
 	{
 		float rawDensity = texture(uVolumeData, currTex).r;
 
-		// Scale density BEFORE using transfer function
+		// Data are in range 0...3272 (as it is said in the slides), but OpenGL
+		// loads them to 16bit (65536 values) variable
 		float density = rawDensity * (65535.0 / 3272.0);
 
 		vec4 color = transferFunction(density);
