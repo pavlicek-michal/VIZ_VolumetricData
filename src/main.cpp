@@ -23,6 +23,32 @@ const unsigned int SCR_HEIGHT = 600;
 enum VisualisationMode {DVR = 0, BRUCKNER = 1, IMPORTANCE =2, CLEARVIEW=3 };
 int currentMode = BRUCKNER;
 
+void key_callback(GLFWwindow* window, int key, int scancode, int action, int mods)
+{
+    if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
+        glfwSetWindowShouldClose(window, true);
+        
+    // change mode
+    if (action == GLFW_PRESS) {
+        if (key == GLFW_KEY_1) {
+            currentMode = DVR;
+            std::cout << "Mode changed to: DVR (0)" << std::endl;
+        }
+        else if (key == GLFW_KEY_2) {
+            currentMode = BRUCKNER;
+            std::cout << "Mode changed to: BRUCKNER (1)" << std::endl;
+        }
+        else if (key == GLFW_KEY_3) {
+            currentMode = IMPORTANCE;
+            std::cout << "Mode changed to: IMPORTANCE (2)" << std::endl;
+        }
+        else if (key == GLFW_KEY_4) {
+            currentMode = CLEARVIEW;
+            std::cout << "Mode changed to: CLEARVIEW (3)" << std::endl;
+        }
+    }
+}
+
 int main()
 {
     if (!glfwInit())
@@ -49,6 +75,7 @@ int main()
     std::cerr << "Error: Failed to initialize GLEW" << std::endl;
     return -1;
 }
+    glfwSetKeyCallback(window, key_callback);
 
     // LOADING CT DATA
     print(LogStatus::INFO, LogSystem::IO, "Loading .png CT data...", "");
@@ -184,17 +211,7 @@ int main()
     while (!glfwWindowShouldClose(window))
     {
 if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
-            glfwSetWindowShouldClose(window, true);
-        
-        // mode switching
-        if (glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS)
-            currentMode = DVR;
-        if (glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS)
-            currentMode = BRUCKNER;
-        if (glfwGetKey(window, GLFW_KEY_3) == GLFW_PRESS)
-            currentMode = IMPORTANCE;
-        if (glfwGetKey(window, GLFW_KEY_4) == GLFW_PRESS)
-            currentMode = CLEARVIEW;
+        glfwSetWindowShouldClose(window, true); // exit
         
         glClearColor(0.2f, 0.2f, 0.2f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
