@@ -21,7 +21,7 @@ const unsigned int SCR_WIDTH = 800;
 const unsigned int SCR_HEIGHT = 600;
 
 enum VisualisationMode {DVR = 0, BRUCKNER = 1, IMPORTANCE =2, CLEARVIEW=3 };
-int currentMode = DVR;
+int currentMode = BRUCKNER;
 
 int main()
 {
@@ -183,9 +183,19 @@ int main()
     // rendering loop
     while (!glfwWindowShouldClose(window))
     {
-        if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
+if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
             glfwSetWindowShouldClose(window, true);
-
+        
+        // mode switching
+        if (glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS)
+            currentMode = DVR;
+        if (glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS)
+            currentMode = BRUCKNER;
+        if (glfwGetKey(window, GLFW_KEY_3) == GLFW_PRESS)
+            currentMode = IMPORTANCE;
+        if (glfwGetKey(window, GLFW_KEY_4) == GLFW_PRESS)
+            currentMode = CLEARVIEW;
+        
         glClearColor(0.2f, 0.2f, 0.2f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         glEnable(GL_DEPTH_TEST);

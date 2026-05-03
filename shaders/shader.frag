@@ -90,7 +90,7 @@ for (int i = 0; i < numSteps; i++) {
         
         vec4 color = transferFunction(density);
         
-        // Empty space skipping now works correctly
+        // Empty space skipping
         if (color.a > 0.01) {
             vec3 grad = computeGradient(currTex);
             float gradMag = length(grad);
@@ -103,12 +103,22 @@ for (int i = 0; i < numSteps; i++) {
             }
             else if (uMode == 1) { 
                 vec3 L = normalize(uCameraPos - vPos);
-                vec3 N = (gradMag > 0.0) ? normalize(grad) : vec3(0.0, 0.0, 1.0);
-                float shading = max(dot(N, L), 0.0);
-                float dist = length(currTex - vec3(0.5));
+                vec3 N = (gradMag > 0.001) ? normalize(grad) : vec3(0.0, 0.0, 1.0);
                 
-                // Bruckner modulation
-                float modulation = pow(clamp(gradMag, 0.0, 1.0), uKt * shading * (1.0 - dist) * (1.0 - acc.a));
+                // 1. Shading intensity
+                float shading = max(dot(N, L), 0.0);
+                
+                // 2. Distance to eye point (normalized 0 to 1)
+                // Assuming object is centered at (0,0,0) and bounding box is roughly 1 unit wide
+                float distToEye = clamp(length(vPos - uCameraPos) / 3.0, 0.0, 1.0); 
+                
+                // 3. The exponent term (Kt * shading * (1 - dist) * (1 - acc.a))^Ks
+                float exponentBase = uKt * shading * (1.0 - distToEye) * (1.0 - acc.a);
+                float exponent = pow(clamp(exponentBase, 0.0, 1.0), uKs);
+                
+                // 4. Modulate alpha. Clamp gradMag to avoid pow(0, x) dropping alpha to absolute zero abruptly.
+                float modulation = pow(clamp(gradMag, 0.001, 1.0), exponent);
+                
                 currentAlpha *= modulation;
             }
             else if (uMode == 2) { 
