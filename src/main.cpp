@@ -1,6 +1,12 @@
 #include <iostream>
-#include <GLFW/glfw3.h>
-#include <OpenGL/gl3.h>
+
+#if defined(__APPLE__)
+    #include <OpenGL/gl3.h>
+#else
+    #include <GL/glew.h>  // Načte moderní OpenGL funkce na Windows
+#endif
+
+#include <GLFW/glfw3.h> // Musí být až po GLEW
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -35,6 +41,11 @@ int main()
         return -1;
     }
     glfwMakeContextCurrent(window);
+
+    if (glewInit() != GLEW_OK) {
+    std::cerr << "Error: Failed to initialize GLEW" << std::endl;
+    return -1;
+}
 
     // LOADING CT DATA
     print(LogStatus::INFO, LogSystem::IO, "Loading .png CT data...", "");

@@ -2,3 +2,6 @@ build
 .vscode
 viz_app
 .DS_Store
+Release/glew32.dll
+Release/glfw3.dll
+Release/viz_app.exe

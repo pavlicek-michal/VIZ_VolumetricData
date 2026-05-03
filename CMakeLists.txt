@@ -22,7 +22,11 @@ if(APPLE)
     find_package(OpenGL REQUIRED)
     target_link_libraries(viz_app glfw ${OPENGL_LIBRARIES})
 elseif(WIN32)
-    target_link_libraries(viz_app glfw3 glm::glm opengl32)
+    find_package(GLEW REQUIRED)
+    # Vcpkg definuje target GLEW::GLEW nebo GLEW::glew, 
+    # pro jistotu použijeme proměnné, které fungují vždy:
+    target_link_libraries(viz_app glfw ${GLEW_LIBRARIES} glm::glm opengl32)
+    target_include_directories(viz_app PRIVATE ${GLEW_INCLUDE_DIRS})
 endif()
 
 set_target_properties(viz_app PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/..")
