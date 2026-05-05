@@ -8,6 +8,7 @@ out vec4 FragColor;
 uniform vec3 uCameraPos;
 uniform sampler3D uVolumeData;
 uniform sampler1D uTransferFunction;
+uniform vec2 uMousePos;
 
 uniform int uMode;
 uniform float uKt; // Bruckner depth
@@ -73,6 +74,13 @@ vec4 transferFunction(float d)
 
 void main()
 {
+	if (distance(gl_FragCoord.xy, uMousePos) < 10.0)
+	{
+		// Highlight the pixel under the mouse cursor for debugging
+		FragColor = vec4(1.0, 0.0, 0.0, 1.0);
+		return;
+	}
+
 	// defines the box containing the ct head data. same values as vertices in
 	// main.cpp
 	vec3 boxMin = vec3(-0.5, -0.5, -0.44);

@@ -13,7 +13,9 @@ add_executable(viz_app src/main.cpp external/stb_image.h
     src/data.cpp
     src/data.hpp
     src/common.cpp
-    src/common.hpp)
+    src/common.hpp
+    src/input.cpp
+    src/input.hpp)
 
 target_compile_definitions(viz_app PUBLIC GL_SILENCE_DEPRECATION)
 target_include_directories(viz_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/external")

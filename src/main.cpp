@@ -16,50 +16,10 @@
 #include <string>
 
 #include "data.hpp"
+#include "input.hpp"
 
 const unsigned int SCR_WIDTH = 800;
 const unsigned int SCR_HEIGHT = 600;
-
-enum VisualisationMode
-{
-
-	DVR = 0,
-	BRUCKNER = 1,
-	IMPORTANCE = 2,
-	CLEARVIEW = 3
-};
-int currentMode = BRUCKNER;
-
-void key_callback(GLFWwindow *window, int key, int scancode, int action, int mods)
-{
-	if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
-		glfwSetWindowShouldClose(window, true);
-
-	// change mode
-	if (action == GLFW_PRESS)
-	{
-		if (key == GLFW_KEY_1)
-		{
-			currentMode = DVR;
-			print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "DVR (0)");
-		}
-		else if (key == GLFW_KEY_2)
-		{
-			currentMode = BRUCKNER;
-			print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "BRUCKNER (1)");
-		}
-		else if (key == GLFW_KEY_3)
-		{
-			currentMode = IMPORTANCE;
-			print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "IMPORTANCE (2)");
-		}
-		else if (key == GLFW_KEY_4)
-		{
-			currentMode = CLEARVIEW;
-			print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "CLEARVIEW (3)");
-		}
-	}
-}
 
 int main()
 {
@@ -224,6 +184,21 @@ int main()
 		if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
 			glfwSetWindowShouldClose(window, true); // exit
 
+		int windowWidth, windowHeight;
+		glfwGetWindowSize(window, &windowWidth, &windowHeight);
+		int frameWidth, frameHeight;
+		glfwGetFramebufferSize(window, &frameWidth, &frameHeight);
+
+		glfwGetCursorPos(window, &currentMousePosition.x, &currentMousePosition.y);
+
+		// fancy math because i use retina macbook apparently, which uses some scaling
+		currentMousePosition.x =
+			(float)currentMousePosition.x * ((float)frameWidth / (float)windowWidth);
+		currentMousePosition.y =
+			(float)currentMousePosition.y * ((float)frameHeight / (float)windowHeight);
+
+		currentMousePosition.y = frameHeight - currentMousePosition.y;
+
 		glClearColor(0.2f, 0.2f, 0.2f, 1.0f);
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 		glEnable(GL_DEPTH_TEST);
@@ -249,10 +224,13 @@ int main()
 		int cameraPosLoc = glGetUniformLocation(shaderProgram, "uCameraPos");
 		glUniform3fv(cameraPosLoc, 1, glm::value_ptr(objectCameraPos));
 
+		int mousePosLoc = glGetUniformLocation(shaderProgram, "uMousePos");
+		glUniform2f(mousePosLoc, (float)currentMousePosition.x, (float)currentMousePosition.y);
+
 		/////////
 		// set current mode
 		int modeLoc = glGetUniformLocation(shaderProgram, "uMode");
-		glUniform1i(modeLoc, currentMode);
+		glUniform1i(modeLoc, currentVisualisationMode);
 		// parameters for Bruckner
 		glUniform1f(glGetUniformLocation(shaderProgram, "uKt"), 1.0f);
 		glUniform1f(glGetUniformLocation(shaderProgram, "uKs"), 0.5f);
