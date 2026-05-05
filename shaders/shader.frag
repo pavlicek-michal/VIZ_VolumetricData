@@ -14,6 +14,8 @@ uniform int uMode;
 uniform float uKt; // Bruckner depth
 uniform float uKs; // Bruckner sharpness
 
+vec3 lightDir = normalize(vec3(1.0, 1.0, 1.0));
+
 struct Ray
 {
 	vec3 origin;
@@ -72,15 +74,24 @@ vec4 transferFunction(float d)
 	return vec4(1.0, 1.0, 1.0, 0.5);
 }
 
+vec3 phong(vec3 normal, vec3 lightDir, vec3 viewDir)
+{
+	vec3 ambient = vec3(0.3);
+
+	// Diffuse
+	float diff = max(dot(normal, lightDir), 0.0);
+	vec3 diffuse = diff * vec3(1.0);
+
+	// Specular
+	vec3 reflectDir = reflect(-lightDir, normal);
+	float spec = pow(max(dot(viewDir, reflectDir), 0.0), 32.0);
+	vec3 specular = spec * vec3(1.0);
+
+	return ambient + diffuse + specular;
+}
+
 void main()
 {
-	if (distance(gl_FragCoord.xy, uMousePos) < 10.0)
-	{
-		// Highlight the pixel under the mouse cursor for debugging
-		FragColor = vec4(1.0, 0.0, 0.0, 1.0);
-		return;
-	}
-
 	// defines the box containing the ct head data. same values as vertices in
 	// main.cpp
 	vec3 boxMin = vec3(-0.5, -0.5, -0.44);
@@ -94,6 +105,37 @@ void main()
 	// ray marching
 	const int numSteps = 128;
 	vec3 texStart = (hit.near - boxMin) / (boxMax - boxMin);
+
+	// return first hit
+	if (uMode == 2 && distance(gl_FragCoord.xy, uMousePos) >= 140.0)
+	{
+		vec3 texEnd = (hit.far - boxMin) / (boxMax - boxMin);
+		vec3 texStep = (texEnd - texStart) / float(numSteps);
+		vec3 currTex = texStart;
+
+		for (int i = 0; i < numSteps; i++)
+		{
+			float density = texture(uVolumeData, currTex).r * (65535.0 / 3272.0);
+			vec4 color = transferFunction(density);
+
+			// Stop at the very first voxel that isn't transparent
+			if (color.a > 0.01)
+			{
+				vec3 phongColor =
+					phong(computeGradient(currTex), lightDir, normalize(uCameraPos - vPos));
+				vec3 resColor = color.rgb * phongColor;
+
+				FragColor = vec4(resColor, 1.0);
+				return;
+			}
+			currTex += texStep;
+		}
+
+		// If we walked through the whole box and found nothing
+		FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+		return;
+	}
+
 	vec3 texEnd = (hit.far - boxMin) / (boxMax - boxMin);
 	vec3 texStep = (texEnd - texStart) / float(numSteps);
 
