@@ -14,6 +14,10 @@ uniform int uMode;
 uniform float uKt; // Bruckner depth
 uniform float uKs; // Bruckner sharpness
 
+// ClearView
+float magnifierSize = 140.0;
+
+// phong
 vec3 lightDir = normalize(vec3(1.0, 1.0, 1.0));
 
 struct Ray
@@ -37,7 +41,6 @@ vec3 computeGradient(vec3 texCoord)
 	float dy = texture(uVolumeData, texCoord + vec3(0, h, 0)).r - v0;
 	float dz = texture(uVolumeData, texCoord + vec3(0, 0, h)).r - v0;
 
-	// avoid close to 0
 	return vec3(dx, dy, dz) * 50.0;
 }
 
@@ -106,42 +109,12 @@ void main()
 	const int numSteps = 128;
 	vec3 texStart = (hit.near - boxMin) / (boxMax - boxMin);
 
-	// return first hit
-	if (uMode == 2 && distance(gl_FragCoord.xy, uMousePos) >= 140.0)
-	{
-		vec3 texEnd = (hit.far - boxMin) / (boxMax - boxMin);
-		vec3 texStep = (texEnd - texStart) / float(numSteps);
-		vec3 currTex = texStart;
-
-		for (int i = 0; i < numSteps; i++)
-		{
-			float density = texture(uVolumeData, currTex).r * (65535.0 / 3272.0);
-			vec4 color = transferFunction(density);
-
-			// Stop at the very first voxel that isn't transparent
-			if (color.a > 0.01)
-			{
-				vec3 phongColor =
-					phong(computeGradient(currTex), lightDir, normalize(uCameraPos - vPos));
-				vec3 resColor = color.rgb * phongColor;
-
-				FragColor = vec4(resColor, 1.0);
-				return;
-			}
-			currTex += texStep;
-		}
-
-		// If we walked through the whole box and found nothing
-		FragColor = vec4(0.0, 0.0, 0.0, 1.0);
-		return;
-	}
-
 	vec3 texEnd = (hit.far - boxMin) / (boxMax - boxMin);
 	vec3 texStep = (texEnd - texStart) / float(numSteps);
 
 	vec3 currTex = texStart;
-	vec4 acc = vec4(0.0);
-	float accImportance = 0.0; // for importance aware
+	vec4 accumulatedColor = vec4(0.0);
+	float accumulatedColorImportance = 0.0; // for importance aware
 
 	for (int i = 0; i < numSteps; i++)
 	{
@@ -158,6 +131,11 @@ void main()
 		{
 			vec3 grad = computeGradient(currTex);
 			float gradMag = length(grad);
+
+			vec3 normal = normalize(grad);
+			vec3 viewDir = normalize(uCameraPos - vPos);
+			vec3 phongColor = phong(normal, lightDir, viewDir);
+			color.rgb *= phongColor;
 
 			float currentAlpha = color.a;
 
@@ -179,8 +157,8 @@ void main()
 				// unit wide
 				float distToEye = clamp(length(vPos - uCameraPos) / 3.0, 0.0, 1.0);
 
-				// 3. The exponent term (Kt * shading * (1 - dist) * (1 - acc.a))^Ks
-				float exponentBase = uKt * shading * (1.0 - distToEye) * (1.0 - acc.a);
+				// 3. The exponent term (Kt * shading * (1 - dist) * (1 - accumulatedColor.a))^Ks
+				float exponentBase = uKt * shading * (1.0 - distToEye) * (1.0 - accumulatedColor.a);
 				float exponent = pow(clamp(exponentBase, 0.0, 1.0), uKs);
 
 				// 4. Modulate alpha. Clamp gradMag to avoid pow(0, x) dropping alpha to
@@ -191,25 +169,35 @@ void main()
 			}
 			else if (uMode == 2)
 			{
-				// IMPORTANCE-AWARE
-				// TODO
+				float mouseDistance = distance(gl_FragCoord.xy, uMousePos);
+				bool isMagnifier = mouseDistance < magnifierSize;
+
+				if (isMagnifier)
+				{
+					// focus
+				}
+				else
+				{
+					// context
+					currentAlpha = 1.0;
+				}
 			}
 			else if (uMode == 3)
 			{
-				// CLEARVIEW
+				// IMPORTANCE-AWARE
 				// TODO
 			}
 
 			// Standard Front-to-back composition
-			float weight = (1.0 - acc.a) * currentAlpha;
-			acc.rgb += weight * color.rgb;
-			acc.a += weight;
+			float weight = (1.0 - accumulatedColor.a) * currentAlpha;
+			accumulatedColor.rgb += weight * color.rgb;
+			accumulatedColor.a += weight;
 		}
 
-		if (acc.a >= 0.95)
+		if (accumulatedColor.a >= 0.95)
 			break;
 		currTex += texStep;
 	}
 
-	FragColor = vec4(acc.rgb, 1.0);
+	FragColor = vec4(accumulatedColor.rgb, 1.0);
 }
