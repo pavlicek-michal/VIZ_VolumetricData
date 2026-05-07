@@ -1,5 +1,3 @@
-#version 410 core
-
 in vec3 vPos;
 in vec3 vTexCoord;
 
@@ -16,6 +14,7 @@ uniform float uKs; // Bruckner sharpness
 
 // ClearView
 float magnifierSize = 140.0;
+const float THRESHOLD = 0.5;
 
 // phong
 vec3 lightDir = normalize(vec3(1.0, 1.0, 1.0));
@@ -140,64 +139,62 @@ void main()
 			float currentAlpha = color.a;
 
 			// METHOD CHOOSING
-			if (uMode == 0)
+#if defined(MODE_DVR)
+			// DVR - standard front-to-back, no alpha modification
+#elif defined(MODE_BRUCKNER)
+			vec3 L = normalize(uCameraPos - vPos);
+			vec3 N = (gradMag > 0.001) ? normalize(grad) : vec3(0.0, 0.0, 1.0);
+
+			// 1. Shading intensity
+			float shading = max(dot(N, L), 0.0);
+
+			// 2. Distance to eye point (normalized 0 to 1)
+			// Assuming object is centered at (0,0,0) and bounding box is roughly 1
+			// unit wide
+			float distToEye = clamp(length(vPos - uCameraPos) / 3.0, 0.0, 1.0);
+
+			// 3. The exponent term (Kt * shading * (1 - dist) * (1 - accumulatedColor.a))^Ks
+			float exponentBase = uKt * shading * (1.0 - distToEye) * (1.0 - accumulatedColor.a);
+			float exponent = pow(clamp(exponentBase, 0.0, 1.0), uKs);
+
+			// 4. Modulate alpha. Clamp gradMag to avoid pow(0, x) dropping alpha to
+			// absolute zero abruptly.
+			float modulation = pow(clamp(gradMag, 0.001, 1.0), exponent);
+
+			currentAlpha *= modulation;
+#elif defined(MODE_CLEARVIEW)
+			float mouseDistance = distance(gl_FragCoord.xy, uMousePos);
+			bool isMagnifier = mouseDistance < magnifierSize;
+
+			if (isMagnifier)
 			{
-				// DVR - standard front-to-back, no alpha modification
+				// focus
 			}
-			else if (uMode == 1)
+			else
 			{
-				vec3 L = normalize(uCameraPos - vPos);
-				vec3 N = (gradMag > 0.001) ? normalize(grad) : vec3(0.0, 0.0, 1.0);
-
-				// 1. Shading intensity
-				float shading = max(dot(N, L), 0.0);
-
-				// 2. Distance to eye point (normalized 0 to 1)
-				// Assuming object is centered at (0,0,0) and bounding box is roughly 1
-				// unit wide
-				float distToEye = clamp(length(vPos - uCameraPos) / 3.0, 0.0, 1.0);
-
-				// 3. The exponent term (Kt * shading * (1 - dist) * (1 - accumulatedColor.a))^Ks
-				float exponentBase = uKt * shading * (1.0 - distToEye) * (1.0 - accumulatedColor.a);
-				float exponent = pow(clamp(exponentBase, 0.0, 1.0), uKs);
-
-				// 4. Modulate alpha. Clamp gradMag to avoid pow(0, x) dropping alpha to
-				// absolute zero abruptly.
-				float modulation = pow(clamp(gradMag, 0.001, 1.0), exponent);
-
-				currentAlpha *= modulation;
+				// context
+				currentAlpha = 1.0;
 			}
-			else if (uMode == 2)
-			{
-				float mouseDistance = distance(gl_FragCoord.xy, uMousePos);
-				bool isMagnifier = mouseDistance < magnifierSize;
+#elif defined(MODE_PINTO)
+			// IMPORTANCE-AWARE
+			// TODO
+#endif
 
-				if (isMagnifier)
-				{
-					// focus
-				}
-				else
-				{
-					// context
-					currentAlpha = 1.0;
-				}
-			}
-			else if (uMode == 3)
-			{
-				// IMPORTANCE-AWARE
-				// TODO
-			}
-
+#if !defined(MODE_CLEARVIEW)
 			// Standard Front-to-back composition
 			float weight = (1.0 - accumulatedColor.a) * currentAlpha;
 			accumulatedColor.rgb += weight * color.rgb;
 			accumulatedColor.a += weight;
+#else
+			// TODO: write position and normal to texture
+
+#endif
 		}
 
 		if (accumulatedColor.a >= 0.95)
 			break;
 		currTex += texStep;
-	}
 
-	FragColor = vec4(accumulatedColor.rgb, 1.0);
+		FragColor = vec4(accumulatedColor.rgb, 1.0);
+	}
 }

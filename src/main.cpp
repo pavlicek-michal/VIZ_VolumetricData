@@ -21,6 +21,52 @@
 const unsigned int SCR_WIDTH = 800;
 const unsigned int SCR_HEIGHT = 600;
 
+GLuint compileSingleShader(GLenum type, const std::string &source)
+{
+	GLuint id = glCreateShader(type);
+	const char *src = source.c_str();
+	glShaderSource(id, 1, &src, nullptr);
+	glCompileShader(id);
+
+	int result;
+	glGetShaderiv(id, GL_COMPILE_STATUS, &result);
+	if (result == GL_FALSE)
+	{
+		int length;
+		glGetShaderiv(id, GL_INFO_LOG_LENGTH, &length);
+		std::vector<char> message(length);
+		glGetShaderInfoLog(id, length, &length, &message[0]);
+
+		std::cout << "Failed to compile " << (type == GL_VERTEX_SHADER ? "vertex" : "fragment")
+				  << " shader!" << std::endl;
+		std::cout << &message[0] << std::endl;
+
+		glDeleteShader(id);
+		return 0;
+	}
+
+	return id;
+}
+
+GLuint createShaderProgram(const std::string &vertexShaderSource,
+						   const std::string &fragmentShaderSource)
+{
+	GLuint program = glCreateProgram();
+
+	GLuint vs = compileSingleShader(GL_VERTEX_SHADER, vertexShaderSource);
+	GLuint fs = compileSingleShader(GL_FRAGMENT_SHADER, fragmentShaderSource);
+
+	glAttachShader(program, vs);
+	glAttachShader(program, fs);
+	glLinkProgram(program);
+	glValidateProgram(program);
+
+	glDeleteShader(vs);
+	glDeleteShader(fs);
+
+	return program;
+}
+
 int main()
 {
 	if (!glfwInit())
@@ -113,46 +159,16 @@ int main()
 	// SHADERS
 	std::string vertSourceStr = loadShaderSource("shaders/shader.vert");
 	std::string fragSourceStr = loadShaderSource("shaders/shader.frag");
-	const char *vertSource = vertSourceStr.c_str();
-	const char *fragSource = fragSourceStr.c_str();
 
-	unsigned int vertexShader = glCreateShader(GL_VERTEX_SHADER);
-	glShaderSource(vertexShader, 1, &vertSource, NULL);
-	glCompileShader(vertexShader);
+	std::string dvrCode = "#version 410 core\n#define MODE_DVR\n" + fragSourceStr;
+	std::string brucknerCode = "#version 410 core\n#define MODE_BRUCKNER\n" + fragSourceStr;
+	std::string clearViewCode = "#version 410 core\n#define MODE_CLEARVIEW\n" + fragSourceStr;
+	std::string pintoCode = "#version 410 core\n#define MODE_PINTO\n" + fragSourceStr;
 
-	unsigned int fragmentShader = glCreateShader(GL_FRAGMENT_SHADER);
-	glShaderSource(fragmentShader, 1, &fragSource, NULL);
-	glCompileShader(fragmentShader);
-
-	unsigned int shaderProgram = glCreateProgram();
-	glAttachShader(shaderProgram, vertexShader);
-	glAttachShader(shaderProgram, fragmentShader);
-	glLinkProgram(shaderProgram);
-
-	// check that shaders compiled and linked successfully
-	int success;
-	char infoLog[512];
-	glGetShaderiv(vertexShader, GL_COMPILE_STATUS, &success);
-	if (!success)
-	{
-		glGetShaderInfoLog(vertexShader, 512, NULL, infoLog);
-		print(LogStatus::ERROR, LogSystem::SHADER, "Vertex shader compilation failed", infoLog);
-	}
-	glGetShaderiv(fragmentShader, GL_COMPILE_STATUS, &success);
-	if (!success)
-	{
-		glGetShaderInfoLog(fragmentShader, 512, NULL, infoLog);
-		print(LogStatus::ERROR, LogSystem::SHADER, "Fragment shader compilation failed", infoLog);
-	}
-	glGetProgramiv(shaderProgram, GL_LINK_STATUS, &success);
-	if (!success)
-	{
-		glGetProgramInfoLog(shaderProgram, 512, NULL, infoLog);
-		print(LogStatus::ERROR, LogSystem::SHADER, "Shader linking failed", infoLog);
-	}
-
-	glDeleteShader(vertexShader);
-	glDeleteShader(fragmentShader);
+	GLuint dvrProgram = createShaderProgram(vertSourceStr, dvrCode);
+	GLuint brucknerProgram = createShaderProgram(vertSourceStr, brucknerCode);
+	GLuint clearViewProgram = createShaderProgram(vertSourceStr, clearViewCode);
+	GLuint pintoProgram = createShaderProgram(vertSourceStr, pintoCode);
 
 	glBindVertexArray(0);
 
@@ -177,6 +193,37 @@ int main()
 	glTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 	//////
+
+	// textures for clearview
+	GLuint posTexture, normalTexture;
+	glGenTextures(1, &posTexture);
+	glBindTexture(GL_TEXTURE_2D, posTexture);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+	glGenTextures(1, &normalTexture);
+	glBindTexture(GL_TEXTURE_2D, normalTexture);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+	// fbos for clearview
+	GLuint clearViewFBO;
+	glGenFramebuffers(1, &clearViewFBO);
+	glBindFramebuffer(GL_FRAMEBUFFER, clearViewFBO);
+
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, posTexture, 0);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, normalTexture, 0);
+
+	// Multi render target
+	GLuint attachments[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+	glDrawBuffers(2, attachments);
+
+	if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+		std::cout << "ERROR::FRAMEBUFFER:: Framebuffer is not complete!" << std::endl;
+
+	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
 	// rendering loop
 	while (!glfwWindowShouldClose(window))
@@ -203,6 +250,22 @@ int main()
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 		glEnable(GL_DEPTH_TEST);
 
+		GLuint shaderProgram = dvrProgram;
+		switch (currentVisualisationMode)
+		{
+			case DVR:
+				shaderProgram = dvrProgram;
+				break;
+			case BRUCKNER:
+				shaderProgram = brucknerProgram;
+				break;
+			case IMPORTANCE:
+				shaderProgram = pintoProgram;
+				break;
+			case CLEARVIEW:
+				shaderProgram = clearViewProgram;
+				break;
+		}
 		glUseProgram(shaderProgram);
 
 		glm::vec3 cameraPos = glm::vec3(0.0f, 0.0f, 2.0f);
