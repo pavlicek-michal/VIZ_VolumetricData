@@ -115,6 +115,21 @@ int main()
 	glTexImage3D(GL_TEXTURE_3D, 0, GL_R16, SLICE_IMAGE_WIDTH, SLICE_IMAGE_HEIGHT, NUM_SLICES, 0,
 				 GL_RED, GL_UNSIGNED_SHORT, volume->buffer);
 
+	// SQUARE
+	float quadVertices[] = {-1.0f, 1.0f,  0.0f, 1.0f, -1.0f, -1.0f, 0.0f, 0.0f,
+							1.0f,  -1.0f, 1.0f, 0.0f, -1.0f, 1.0f,	0.0f, 1.0f,
+							1.0f,  -1.0f, 1.0f, 0.0f, 1.0f,	 1.0f,	1.0f, 1.0f};
+	unsigned int quadVAO, quadVBO;
+	glGenVertexArrays(1, &quadVAO);
+	glGenBuffers(1, &quadVBO);
+	glBindVertexArray(quadVAO);
+	glBindBuffer(GL_ARRAY_BUFFER, quadVBO);
+	glBufferData(GL_ARRAY_BUFFER, sizeof(quadVertices), &quadVertices, GL_STATIC_DRAW);
+	glEnableVertexAttribArray(0);
+	glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void *)0);
+	glEnableVertexAttribArray(1);
+	glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void *)(2 * sizeof(float)));
+
 	// BOUNDING BOX
 	float vertices[] = {
 		// Position (x, y, z) Color (r, g, b)
@@ -223,19 +238,19 @@ int main()
 	if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
 		std::cout << "ERROR::FRAMEBUFFER:: Framebuffer is not complete!" << std::endl;
 
-	glBindFramebuffer(GL_FRAMEBUFFER, 0);
-
 	// rendering loop
 	while (!glfwWindowShouldClose(window))
 	{
 		if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
+		{
 			glfwSetWindowShouldClose(window, true); // exit
+		}
 
+		// MOUSE
 		int windowWidth, windowHeight;
 		glfwGetWindowSize(window, &windowWidth, &windowHeight);
 		int frameWidth, frameHeight;
 		glfwGetFramebufferSize(window, &frameWidth, &frameHeight);
-
 		glfwGetCursorPos(window, &currentMousePosition.x, &currentMousePosition.y);
 
 		// fancy math because i use retina macbook apparently, which uses some scaling
@@ -247,9 +262,8 @@ int main()
 		currentMousePosition.y = frameHeight - currentMousePosition.y;
 
 		glClearColor(0.2f, 0.2f, 0.2f, 1.0f);
-		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-		glEnable(GL_DEPTH_TEST);
 
+		// SHADER
 		GLuint shaderProgram = dvrProgram;
 		switch (currentVisualisationMode)
 		{
@@ -268,6 +282,7 @@ int main()
 		}
 		glUseProgram(shaderProgram);
 
+		// MATH
 		glm::vec3 cameraPos = glm::vec3(0.0f, 0.0f, 2.0f);
 
 		glm::mat4 model = glm::mat4(1.0f);
@@ -281,37 +296,44 @@ int main()
 
 		glm::vec3 objectCameraPos = glm::vec3(glm::inverse(model) * glm::vec4(cameraPos, 1.0f));
 
-		int mvpLoc = glGetUniformLocation(shaderProgram, "uMVP");
-		glUniformMatrix4fv(mvpLoc, 1, GL_FALSE, glm::value_ptr(mvp));
+		if (currentVisualisationMode == CLEARVIEW)
+		{
+		}
+		else
+		{
+			glBindFramebuffer(GL_FRAMEBUFFER, 0);
+			glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+			glEnable(GL_DEPTH_TEST);
 
-		int cameraPosLoc = glGetUniformLocation(shaderProgram, "uCameraPos");
-		glUniform3fv(cameraPosLoc, 1, glm::value_ptr(objectCameraPos));
+			// UNIFORMS
+			int mvpLoc = glGetUniformLocation(shaderProgram, "uMVP");
+			glUniformMatrix4fv(mvpLoc, 1, GL_FALSE, glm::value_ptr(mvp));
 
-		int mousePosLoc = glGetUniformLocation(shaderProgram, "uMousePos");
-		glUniform2f(mousePosLoc, (float)currentMousePosition.x, (float)currentMousePosition.y);
+			int cameraPosLoc = glGetUniformLocation(shaderProgram, "uCameraPos");
+			glUniform3fv(cameraPosLoc, 1, glm::value_ptr(objectCameraPos));
 
-		/////////
-		// set current mode
-		int modeLoc = glGetUniformLocation(shaderProgram, "uMode");
-		glUniform1i(modeLoc, currentVisualisationMode);
-		// parameters for Bruckner
-		glUniform1f(glGetUniformLocation(shaderProgram, "uKt"), 1.0f);
-		glUniform1f(glGetUniformLocation(shaderProgram, "uKs"), 0.5f);
+			int mousePosLoc = glGetUniformLocation(shaderProgram, "uMousePos");
+			glUniform2f(mousePosLoc, (float)currentMousePosition.x, (float)currentMousePosition.y);
 
-		glActiveTexture(GL_TEXTURE1); // Volume je na GL_TEXTURE0
-		glBindTexture(GL_TEXTURE_1D, tfTexture);
-		glUniform1i(glGetUniformLocation(shaderProgram, "uTransferFunction"), 1);
+			// parameters for Bruckner
+			glUniform1f(glGetUniformLocation(shaderProgram, "uKt"), 1.0f);
+			glUniform1f(glGetUniformLocation(shaderProgram, "uKs"), 0.5f);
 
-		/////////
+			glActiveTexture(GL_TEXTURE1); // Volume je na GL_TEXTURE0
+			glBindTexture(GL_TEXTURE_1D, tfTexture);
+			glUniform1i(glGetUniformLocation(shaderProgram, "uTransferFunction"), 1);
 
-		// load the texture into the shader
-		glActiveTexture(GL_TEXTURE0);
-		glBindTexture(GL_TEXTURE_3D, volumeTexture);
-		int volumeTexLoc = glGetUniformLocation(shaderProgram, "uVolumeData");
-		glUniform1i(volumeTexLoc, 0);
+			/////////
 
-		glBindVertexArray(VAO);
-		glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
+			// load the texture into the shader
+			glActiveTexture(GL_TEXTURE0);
+			glBindTexture(GL_TEXTURE_3D, volumeTexture);
+			int volumeTexLoc = glGetUniformLocation(shaderProgram, "uVolumeData");
+			glUniform1i(volumeTexLoc, 0);
+
+			glBindVertexArray(VAO);
+			glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
+		}
 
 		glfwSwapBuffers(window);
 		glfwPollEvents();

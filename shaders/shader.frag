@@ -1,14 +1,18 @@
 in vec3 vPos;
 in vec3 vTexCoord;
 
-out vec4 FragColor;
+#if defined(MODE_CLEARVIEW)
+layout(location = 0) out vec4 outPosition;
+layout(location = 1) out vec4 outNormal;
+#else
+layout(location = 0) out vec4 FragColor;
+#endif
 
 uniform vec3 uCameraPos;
 uniform sampler3D uVolumeData;
 uniform sampler1D uTransferFunction;
 uniform vec2 uMousePos;
 
-uniform int uMode;
 uniform float uKt; // Bruckner depth
 uniform float uKs; // Bruckner sharpness
 
