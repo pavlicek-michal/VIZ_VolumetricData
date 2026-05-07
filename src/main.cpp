@@ -14,6 +14,7 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "data.hpp"
 #include "input.hpp"
@@ -37,9 +38,8 @@ GLuint compileSingleShader(GLenum type, const std::string &source)
 		std::vector<char> message(length);
 		glGetShaderInfoLog(id, length, &length, &message[0]);
 
-		std::cout << "Failed to compile " << (type == GL_VERTEX_SHADER ? "vertex" : "fragment")
-				  << " shader!" << std::endl;
-		std::cout << &message[0] << std::endl;
+		print(LogStatus::ERROR, LogSystem::SHADER, "Shader compilation failed",
+			  std::string(message.begin(), message.end()));
 
 		glDeleteShader(id);
 		return 0;
@@ -214,6 +214,8 @@ int main()
 	//////
 
 	// textures for clearview
+
+	/// context
 	GLuint posTexture, normalTexture;
 	glGenTextures(1, &posTexture);
 	glBindTexture(GL_TEXTURE_2D, posTexture);
@@ -227,6 +229,20 @@ int main()
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
+	// focus
+	GLuint posTextureFocus, normalTextureFocus;
+	glGenTextures(1, &posTextureFocus);
+	glBindTexture(GL_TEXTURE_2D, posTextureFocus);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+	glGenTextures(1, &normalTextureFocus);
+	glBindTexture(GL_TEXTURE_2D, normalTextureFocus);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
 	// fbos for clearview
 	GLuint clearViewFBO;
 	glGenFramebuffers(1, &clearViewFBO);
@@ -234,10 +250,14 @@ int main()
 
 	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, posTexture, 0);
 	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, normalTexture, 0);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, GL_TEXTURE_2D, posTextureFocus, 0);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT3, GL_TEXTURE_2D, normalTextureFocus,
+						   0);
 
 	// Multi render target
-	GLuint attachments[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
-	glDrawBuffers(2, attachments);
+	GLuint attachments[4] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2,
+							 GL_COLOR_ATTACHMENT3};
+	glDrawBuffers(4, attachments);
 
 	if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
 		std::cout << "ERROR::FRAMEBUFFER:: Framebuffer is not complete!" << std::endl;
@@ -265,7 +285,7 @@ int main()
 
 		currentMousePosition.y = frameHeight - currentMousePosition.y;
 
-		glClearColor(0.2f, 0.2f, 0.2f, 1.0f);
+		glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 
 		// SHADER
 		GLuint shaderProgram = dvrProgram;
@@ -290,7 +310,9 @@ int main()
 		glm::vec3 cameraPos = glm::vec3(0.0f, 0.0f, 2.0f);
 
 		glm::mat4 model = glm::mat4(1.0f);
-		model = glm::rotate(model, (float)glfwGetTime() * 0.5f, glm::vec3(0.0f, 1.0f, 0.0f));
+		float timeRotation = (float)glfwGetTime() * 0.5f;
+		// 	timeRotation = 2.4f;
+		model = glm::rotate(model, timeRotation, glm::vec3(0.0f, 1.0f, 0.0f));
 		model = glm::rotate(model, glm::radians(90.0f), glm::vec3(1.0f, 0.0f, 0.0f));
 		glm::mat4 view =
 			glm::lookAt(cameraPos, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
@@ -323,6 +345,21 @@ int main()
 			glBindVertexArray(VAO);
 			glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
 
+			/*
+				// get the posTexture on host
+				std::vector<float> posData(SCR_WIDTH * SCR_HEIGHT * 4);
+				glBindTexture(GL_TEXTURE_2D, posTexture);
+				glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_FLOAT, posData.data());
+
+				// print middle pixel pos for debugging
+				int midX = SCR_WIDTH / 2;
+				int midY = SCR_HEIGHT / 2;
+				int midIndex = (midY * SCR_WIDTH + midX) * 4;
+				std::cout << "Middle pixel position: (" << posData[midIndex] << ", "
+						<< posData[midIndex + 1] << ", " << posData[midIndex + 2] << ")" <<
+				std::endl;
+			*/
+
 			// PASS 2: Composite
 			glBindFramebuffer(GL_FRAMEBUFFER, 0);
 			glViewport(0, 0, frameWidth, frameHeight);
@@ -336,6 +373,12 @@ int main()
 			glActiveTexture(GL_TEXTURE1);
 			glBindTexture(GL_TEXTURE_2D, normalTexture);
 			glUniform1i(glGetUniformLocation(compositeProgram, "normalTexture"), 1);
+			glActiveTexture(GL_TEXTURE2);
+			glBindTexture(GL_TEXTURE_2D, posTextureFocus);
+			glUniform1i(glGetUniformLocation(compositeProgram, "posTextureFocus"), 2);
+			glActiveTexture(GL_TEXTURE3);
+			glBindTexture(GL_TEXTURE_2D, normalTextureFocus);
+			glUniform1i(glGetUniformLocation(compositeProgram, "normalTextureFocus"), 3);
 
 			glUniform2f(glGetUniformLocation(compositeProgram, "uResolution"), (float)SCR_WIDTH,
 						(float)SCR_HEIGHT);

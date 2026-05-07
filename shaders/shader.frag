@@ -4,6 +4,9 @@ in vec3 vTexCoord;
 #if defined(MODE_CLEARVIEW)
 layout(location = 0) out vec4 outPosition;
 layout(location = 1) out vec4 outNormal;
+layout(location = 2) out vec4 outPositionFocus;
+layout(location = 3) out vec4 outNormalFocus;
+bool foundSkin = false;
 #else
 layout(location = 0) out vec4 FragColor;
 #endif
@@ -73,7 +76,7 @@ Hit intersectAABB(Ray ray, vec3 boxMin, vec3 boxMax)
 
 vec4 transferFunction(float d)
 {
-	if (d <= 0.1)
+	if (d <= 0.24)
 		return vec4(0.0);
 	if (d <= 0.4)
 		return vec4(0.8, 0.6, 0.4, 0.05);
@@ -101,6 +104,8 @@ void main()
 #if defined(MODE_CLEARVIEW)
 	outPosition = vec4(0.0);
 	outNormal = vec4(0.0);
+	outPositionFocus = vec4(0.0);
+	outNormalFocus = vec4(0.0);
 #endif
 
 	// defines the box containing the ct head data. same values as vertices in
@@ -177,18 +182,25 @@ void main()
 			// TODO
 #endif
 
-#if !defined(MODE_CLEARVIEW)
+#if defined(MODE_CLEARVIEW)
+			// skin
+			if (!foundSkin && density > 0.2)
+			{
+				outPosition = vec4(currTex, 1.0);
+				outNormal = vec4(normal, 1.0);
+				foundSkin = true;
+			}
+			else if (foundSkin && density > 0.4) // bone
+			{
+				outPositionFocus = vec4(currTex, 1.0);
+				outNormalFocus = vec4(normal, 1.0);
+				break;
+			}
+#else
 			// Standard Front-to-back composition
 			float weight = (1.0 - accumulatedColor.a) * currentAlpha;
 			accumulatedColor.rgb += weight * color.rgb;
 			accumulatedColor.a += weight;
-#else
-			if (currentAlpha > 0.05)
-			{
-				outPosition = vec4(currTex, 1.0);
-				outNormal = vec4(normal, 1.0);
-				break;
-			}
 
 #endif
 		}
