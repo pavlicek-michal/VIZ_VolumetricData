@@ -16,7 +16,7 @@ void main()
 
 	if (length(normal) < 0.1)
 	{
-		FragColor = vec4(1.0, 0.2, 0.2, 1.0);
+		FragColor = vec4(0.2, 0.2, 0.2, 1.0);
 		return;
 	}
 

@@ -114,7 +114,7 @@ void main()
 	Hit hit = intersectAABB(ray, boxMin, boxMax);
 
 	// ray marching
-	const int numSteps = 128;
+	const int numSteps = 128 * 8;
 	vec3 texStart = (hit.near - boxMin) / (boxMax - boxMin);
 
 	vec3 texEnd = (hit.far - boxMin) / (boxMax - boxMin);
