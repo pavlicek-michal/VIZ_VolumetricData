@@ -185,6 +185,10 @@ int main()
 	GLuint clearViewProgram = createShaderProgram(vertSourceStr, clearViewCode);
 	GLuint pintoProgram = createShaderProgram(vertSourceStr, pintoCode);
 
+	std::string compVert = loadShaderSource("shaders/composite.vert");
+	std::string compFrag = loadShaderSource("shaders/composite.frag");
+	GLuint compositeProgram = createShaderProgram(compVert, compFrag);
+
 	glBindVertexArray(0);
 
 	//////
@@ -290,36 +294,69 @@ int main()
 		model = glm::rotate(model, glm::radians(90.0f), glm::vec3(1.0f, 0.0f, 0.0f));
 		glm::mat4 view =
 			glm::lookAt(cameraPos, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
-		glm::mat4 projection = glm::perspective(glm::radians(45.0f),
-												(float)SCR_WIDTH / (float)SCR_HEIGHT, 0.1f, 100.0f);
+		glm::mat4 projection = glm::perspective(
+			glm::radians(45.0f), (float)frameWidth / (float)frameHeight, 0.1f, 100.0f);
 		glm::mat4 mvp = projection * view * model;
 
 		glm::vec3 objectCameraPos = glm::vec3(glm::inverse(model) * glm::vec4(cameraPos, 1.0f));
 
+		int mvpLoc = glGetUniformLocation(shaderProgram, "uMVP");
+		int cameraPosLoc = glGetUniformLocation(shaderProgram, "uCameraPos");
+		int mousePosLoc = glGetUniformLocation(shaderProgram, "uMousePos");
+
+		// Global uniforms
+		glUniformMatrix4fv(mvpLoc, 1, GL_FALSE, glm::value_ptr(mvp));
+		glUniform3fv(cameraPosLoc, 1, glm::value_ptr(objectCameraPos));
+		glUniform2f(mousePosLoc, (float)currentMousePosition.x, (float)currentMousePosition.y);
+
 		if (currentVisualisationMode == CLEARVIEW)
 		{
+			glBindFramebuffer(GL_FRAMEBUFFER, clearViewFBO);
+			glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
+			glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+			glEnable(GL_DEPTH_TEST);
+
+			glActiveTexture(GL_TEXTURE0);
+			glBindTexture(GL_TEXTURE_3D, volumeTexture);
+			glUniform1i(glGetUniformLocation(clearViewProgram, "uVolumeData"), 0);
+
+			glBindVertexArray(VAO);
+			glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
+
+			// PASS 2: Composite
+			glBindFramebuffer(GL_FRAMEBUFFER, 0);
+			glViewport(0, 0, frameWidth, frameHeight);
+			glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+			glDisable(GL_DEPTH_TEST);
+
+			glUseProgram(compositeProgram);
+			glActiveTexture(GL_TEXTURE0);
+			glBindTexture(GL_TEXTURE_2D, posTexture);
+			glUniform1i(glGetUniformLocation(compositeProgram, "posTexture"), 0);
+			glActiveTexture(GL_TEXTURE1);
+			glBindTexture(GL_TEXTURE_2D, normalTexture);
+			glUniform1i(glGetUniformLocation(compositeProgram, "normalTexture"), 1);
+
+			glUniform2f(glGetUniformLocation(compositeProgram, "uResolution"), (float)SCR_WIDTH,
+						(float)SCR_HEIGHT);
+
+			glBindVertexArray(quadVAO);
+			glDrawArrays(GL_TRIANGLES, 0, 6);
 		}
 		else
 		{
 			glBindFramebuffer(GL_FRAMEBUFFER, 0);
+			glViewport(0, 0, frameWidth, frameHeight);
 			glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 			glEnable(GL_DEPTH_TEST);
 
 			// UNIFORMS
-			int mvpLoc = glGetUniformLocation(shaderProgram, "uMVP");
-			glUniformMatrix4fv(mvpLoc, 1, GL_FALSE, glm::value_ptr(mvp));
-
-			int cameraPosLoc = glGetUniformLocation(shaderProgram, "uCameraPos");
-			glUniform3fv(cameraPosLoc, 1, glm::value_ptr(objectCameraPos));
-
-			int mousePosLoc = glGetUniformLocation(shaderProgram, "uMousePos");
-			glUniform2f(mousePosLoc, (float)currentMousePosition.x, (float)currentMousePosition.y);
 
 			// parameters for Bruckner
 			glUniform1f(glGetUniformLocation(shaderProgram, "uKt"), 1.0f);
 			glUniform1f(glGetUniformLocation(shaderProgram, "uKs"), 0.5f);
 
-			glActiveTexture(GL_TEXTURE1); // Volume je na GL_TEXTURE0
+			glActiveTexture(GL_TEXTURE1);
 			glBindTexture(GL_TEXTURE_1D, tfTexture);
 			glUniform1i(glGetUniformLocation(shaderProgram, "uTransferFunction"), 1);
 

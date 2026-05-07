@@ -98,6 +98,11 @@ vec3 phong(vec3 normal, vec3 lightDir, vec3 viewDir)
 
 void main()
 {
+#if defined(MODE_CLEARVIEW)
+	outPosition = vec4(0.0);
+	outNormal = vec4(0.0);
+#endif
+
 	// defines the box containing the ct head data. same values as vertices in
 	// main.cpp
 	vec3 boxMin = vec3(-0.5, -0.5, -0.44);
@@ -167,18 +172,6 @@ void main()
 
 			currentAlpha *= modulation;
 #elif defined(MODE_CLEARVIEW)
-			float mouseDistance = distance(gl_FragCoord.xy, uMousePos);
-			bool isMagnifier = mouseDistance < magnifierSize;
-
-			if (isMagnifier)
-			{
-				// focus
-			}
-			else
-			{
-				// context
-				currentAlpha = 1.0;
-			}
 #elif defined(MODE_PINTO)
 			// IMPORTANCE-AWARE
 			// TODO
@@ -190,7 +183,12 @@ void main()
 			accumulatedColor.rgb += weight * color.rgb;
 			accumulatedColor.a += weight;
 #else
-			// TODO: write position and normal to texture
+			if (currentAlpha > 0.05)
+			{
+				outPosition = vec4(currTex, 1.0);
+				outNormal = vec4(normal, 1.0);
+				break;
+			}
 
 #endif
 		}
@@ -199,6 +197,8 @@ void main()
 			break;
 		currTex += texStep;
 
+#if !defined(MODE_CLEARVIEW)
 		FragColor = vec4(accumulatedColor.rgb, 1.0);
+#endif
 	}
 }
