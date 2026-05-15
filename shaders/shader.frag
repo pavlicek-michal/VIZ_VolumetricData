@@ -80,7 +80,7 @@ vec4 transferFunction(float d)
 		return vec4(0.0);
 	if (d <= 0.4) // skin
 		return vec4(0.8, 0.6, 0.4, 0.05);
-	return vec4(1.0, 1.0, 1.0, 0.5); // bones
+	return vec4(1.0, 1.0, 1.0, 0.8); // increased bone alpha
 }
 
 vec3 phong(vec3 normal, vec3 lightDir, vec3 viewDir)
@@ -223,7 +223,7 @@ void main()
 				outNormal = vec4(normal, 1.0);
 				foundSkin = true;
 			}
-			else if (foundSkin && density > 0.4) // bone
+			else if (foundSkin && density > 0.35) // bone
 			{
 				outPositionFocus = vec4(currTex, 1.0);
 				outNormalFocus = vec4(normal, 1.0);

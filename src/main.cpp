@@ -319,7 +319,7 @@ int main()
 
 		glm::mat4 model = glm::mat4(1.0f);
 		float timeRotation = (float)glfwGetTime() * 0.5f;
-		// 	timeRotation = 2.4f;
+		// timeRotation = 2.4f;
 		model = glm::rotate(model, timeRotation, glm::vec3(0.0f, 1.0f, 0.0f));
 		model = glm::rotate(model, glm::radians(90.0f), glm::vec3(1.0f, 0.0f, 0.0f));
 		glm::mat4 view =
@@ -388,8 +388,12 @@ int main()
 			glBindTexture(GL_TEXTURE_2D, normalTextureFocus);
 			glUniform1i(glGetUniformLocation(compositeProgram, "normalTextureFocus"), 3);
 
-			glUniform2f(glGetUniformLocation(compositeProgram, "uResolution"), (float)SCR_WIDTH,
-						(float)SCR_HEIGHT);
+			glUniform2f(glGetUniformLocation(compositeProgram, "uResolution"), (float)frameWidth,
+						(float)frameHeight);
+
+			// mouse
+			glUniform2f(glGetUniformLocation(compositeProgram, "uMousePos"),
+						(float)currentMousePosition.x, (float)currentMousePosition.y);
 
 			glBindVertexArray(quadVAO);
 			glDrawArrays(GL_TRIANGLES, 0, 6);
