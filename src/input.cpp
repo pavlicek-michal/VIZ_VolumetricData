@@ -33,3 +33,26 @@ void key_callback(GLFWwindow *window, int key, int scancode, int action, int mod
 		}
 	}
 }
+
+bool clearviewMoveFocus = true;
+glm::vec3 lockedHitPos = glm::vec3(0.0f);
+bool captureNewHit = false;
+
+void mouse_button_callback(GLFWwindow *window, int button, int action, int mods)
+{
+	bool leftMouseButtonPressed = false;
+	if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
+	{
+		if (action == GLFW_PRESS)
+		{
+			clearviewMoveFocus = !clearviewMoveFocus;
+			if (!clearviewMoveFocus)
+				captureNewHit = true;
+			print(LogStatus::INFO, LogSystem::IO, "Mouse Interaction", "Left button pressed");
+		}
+		else if (action == GLFW_RELEASE)
+		{
+			return;
+		}
+	}
+}

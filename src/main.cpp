@@ -279,11 +279,20 @@ int main()
 		}
 
 		// MOUSE
+		glfwSetMouseButtonCallback(window, mouse_button_callback);
+
 		int windowWidth, windowHeight;
 		glfwGetWindowSize(window, &windowWidth, &windowHeight);
 		int frameWidth, frameHeight;
 		glfwGetFramebufferSize(window, &frameWidth, &frameHeight);
+
 		glfwGetCursorPos(window, &currentMousePosition.x, &currentMousePosition.y);
+
+		float fboMouseX = (float)currentMousePosition.x * ((float)SCR_WIDTH / (float)windowWidth);
+		float fboMouseY = (float)currentMousePosition.y * ((float)SCR_HEIGHT / (float)windowHeight);
+
+		// 2. Invert Y for OpenGL (bottom-left origin)
+		fboMouseY = (float)SCR_HEIGHT - fboMouseY;
 
 		// fancy math because i use retina macbook apparently, which uses some scaling
 		currentMousePosition.x =
@@ -368,6 +377,25 @@ int main()
 				std::endl;
 			*/
 
+			if (captureNewHit)
+			{
+				glBindFramebuffer(GL_FRAMEBUFFER, clearViewFBO);
+				glReadBuffer(GL_COLOR_ATTACHMENT0);
+
+				float pixel[4];
+				glReadPixels((int)fboMouseX, (int)fboMouseY, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+
+				lockedHitPos = glm::vec3(pixel[0], pixel[1], pixel[2]);
+
+				currentMousePosition.x = -1.0;
+				currentMousePosition.y = -1.0;
+
+				captureNewHit = false;
+
+				std::cout << "Locked 3D Hit: " << lockedHitPos.x << ", " << lockedHitPos.y << ", "
+						  << lockedHitPos.z << std::endl;
+			}
+
 			// PASS 2: Composite
 			glBindFramebuffer(GL_FRAMEBUFFER, 0);
 			glViewport(0, 0, frameWidth, frameHeight);
@@ -393,7 +421,10 @@ int main()
 
 			// mouse
 			glUniform2f(glGetUniformLocation(compositeProgram, "uMousePos"),
-						(float)currentMousePosition.x, (float)currentMousePosition.y);
+						clearviewMoveFocus ? (float)currentMousePosition.x : -1.0f,
+						clearviewMoveFocus ? (float)currentMousePosition.y : -1.0f);
+			glUniform3f(glGetUniformLocation(compositeProgram, "uSavedHit"), lockedHitPos.x,
+						lockedHitPos.y, lockedHitPos.z);
 
 			glBindVertexArray(quadVAO);
 			glDrawArrays(GL_TRIANGLES, 0, 6);

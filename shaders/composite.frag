@@ -12,6 +12,7 @@ uniform sampler2D posTextureFocus;
 uniform sampler2D normalTextureFocus;
 uniform vec2 uMousePos;
 uniform vec2 uResolution;
+uniform vec3 uSavedHit;
 
 vec3 hotspotPos = vec3(0.221191, 0.197144, 0.498535); // focus point C
 float hotspotRadius = 0.35;
@@ -42,12 +43,19 @@ void main()
 
 	// set hotspotPos to mouse
 	// first find what mouse hit using posTextureFocus
-	vec3 mouseHit = texture(posTextureFocus, uMousePos / uResolution).xyz;
-
-	// only use mouseHit if it's valid (has been rendered to)
-	if (length(mouseHit) > 0.01)
+	vec3 mouseHit;
+	if (uMousePos.x < 0.0 || uMousePos.y < 0.0)
 	{
-		hotspotPos = mouseHit;
+		hotspotPos = uSavedHit;
+	}
+	else
+	{
+		mouseHit = texture(posTextureFocus, uMousePos / uResolution).xyz;
+		// only use mouseHit if it's valid (has been rendered to)
+		if (length(mouseHit) > 0.01)
+		{
+			hotspotPos = mouseHit;
+		}
 	}
 
 	// curvature focus
@@ -102,7 +110,7 @@ void main()
 	vec4 finalColor = mix(vec4(skinColor, 1.0), vec4(boneColor, 1.0), trans);
 
 	// green ring only at the radius boundary
-	if (radialFactor > 0.85 && radialFactor < 0.98)
+	if (radialFactor > 0.93 && radialFactor < 0.98)
 	{
 		FragColor = vec4(0.0, 1.0, 0.0, 1.0);
 		return;

@@ -4,6 +4,7 @@
  */
 
 #include <GLFW/glfw3.h>
+#include <glm/glm.hpp>
 
 #include "common.hpp"
 
@@ -16,6 +17,11 @@ struct MousePositon
 extern MousePositon currentMousePosition;
 
 void mouse_callback(GLFWwindow *window, double xpos, double ypos);
+
+extern bool clearviewMoveFocus;
+extern glm::vec3 lockedHitPos;
+extern bool captureNewHit;
+void mouse_button_callback(GLFWwindow *window, int button, int action, int mods);
 
 enum VisualisationMode
 {
