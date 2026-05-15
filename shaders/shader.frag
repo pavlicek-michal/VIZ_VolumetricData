@@ -77,7 +77,7 @@ Hit intersectAABB(Ray ray, vec3 boxMin, vec3 boxMax)
 vec4 transferFunction(float d)
 {
 	if (d <= 0.24) // air/ noise
-		return vec4(0.0); 
+		return vec4(0.0);
 	if (d <= 0.4) // skin
 		return vec4(0.8, 0.6, 0.4, 0.05);
 	return vec4(1.0, 1.0, 1.0, 0.5); // bones
@@ -178,38 +178,41 @@ void main()
 			currentAlpha *= modulation;
 #elif defined(MODE_CLEARVIEW)
 #elif defined(MODE_PINTO)
-            // IMPORTANCE-AWARE
-            
-            // find importance of current sample
-            // use gradient size (multiplied by constant 5)
-            float sampleImportance = gradMag * 5.0;
-            
-            float m = 1.0; // modulation factor
-            
-            // if we have more important sample than what we saw so far
-            if (sampleImportance > accumulatedColorImportance) 
-            {
-                // how much required visibility the sample wants
-                float requiredVisibility = 1.0 - exp(accumulatedColorImportance - sampleImportance);
-                float currentVisibility = 1.0 - accumulatedColor.a;
-                
-                // if layers before block view, lower their opacity
-                if (currentVisibility < requiredVisibility) 
-                {
-                    m = (1.0 - requiredVisibility) / max(accumulatedColor.a, 0.0001);
-                }
-            }
-            
-            // make current layer more visible
-            accumulatedColor.rgb *= m;
-            accumulatedColor.a *= m;
-            
-            // update importance of sample according to the article
-            if (sampleImportance > accumulatedColorImportance) 
-            {
-                float newImpArg = currentAlpha + (1.0 - currentAlpha) * exp(accumulatedColorImportance - sampleImportance);
-                accumulatedColorImportance = max(accumulatedColorImportance, log(max(newImpArg, 0.0001)) + sampleImportance);
-            }
+			// IMPORTANCE-AWARE
+
+			// find importance of current sample
+			// use gradient size (multiplied by constant 5)
+			float sampleImportance = gradMag * 5.0;
+
+			float m = 1.0; // modulation factor
+
+			// if we have more important sample than what we saw so far
+			if (sampleImportance > accumulatedColorImportance)
+			{
+				// how much required visibility the sample wants
+				float requiredVisibility = 1.0 - exp(accumulatedColorImportance - sampleImportance);
+				float currentVisibility = 1.0 - accumulatedColor.a;
+
+				// if layers before block view, lower their opacity
+				if (currentVisibility < requiredVisibility)
+				{
+					m = (1.0 - requiredVisibility) / max(accumulatedColor.a, 0.0001);
+				}
+			}
+
+			// make current layer more visible
+			accumulatedColor.rgb *= m;
+			accumulatedColor.a *= m;
+
+			// update importance of sample according to the article
+			if (sampleImportance > accumulatedColorImportance)
+			{
+				float newImpArg =
+					currentAlpha +
+					(1.0 - currentAlpha) * exp(accumulatedColorImportance - sampleImportance);
+				accumulatedColorImportance =
+					max(accumulatedColorImportance, log(max(newImpArg, 0.0001)) + sampleImportance);
+			}
 #endif
 
 #if defined(MODE_CLEARVIEW)
