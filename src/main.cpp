@@ -84,11 +84,19 @@ int main()
 		SCR_WIDTH, SCR_HEIGHT, "Illustrative visualisation of volumetric data", NULL, NULL);
 	if (window == NULL)
 	{
-		std::cerr << "Chyba: Nepodařilo se vytvořit GLFW okno" << std::endl;
+		std::cerr << "Error, unable to create GLFW window" << std::endl;
 		glfwTerminate();
 		return -1;
 	}
 	glfwMakeContextCurrent(window);
+
+#if !defined(__APPLE__)
+	if (glewInit() != GLEW_OK)
+	{
+		std::cerr << "Error: Failed to initialize GLEW" << std::endl;
+		return -1;
+	}
+#endif
 
 	glfwSetKeyCallback(window, key_callback);
 
