@@ -9,6 +9,16 @@ list(APPEND CMAKE_PREFIX_PATH "/opt/homebrew")
 find_package(glfw3 REQUIRED)
 find_package(glm REQUIRED)
 
+set(IMGUI_SOURCES
+    "${CMAKE_SOURCE_DIR}/external/imgui/imgui.cpp"
+    "${CMAKE_SOURCE_DIR}/external/imgui/imgui_demo.cpp"
+    "${CMAKE_SOURCE_DIR}/external/imgui/imgui_draw.cpp"
+    "${CMAKE_SOURCE_DIR}/external/imgui/imgui_tables.cpp"
+    "${CMAKE_SOURCE_DIR}/external/imgui/imgui_widgets.cpp"
+    "${CMAKE_SOURCE_DIR}/external/imgui/backends/imgui_impl_glfw.cpp"
+    "${CMAKE_SOURCE_DIR}/external/imgui/backends/imgui_impl_opengl3.cpp"
+)
+
 add_executable(viz_app src/main.cpp external/stb_image.h
     src/data.cpp
     src/data.hpp
@@ -17,20 +27,26 @@ add_executable(viz_app src/main.cpp external/stb_image.h
     src/input.cpp
     src/input.hpp
     src/clearview.cpp
-    src/clearview.hpp)
+    src/clearview.hpp
+    ${IMGUI_SOURCES}
+)
 
 target_compile_definitions(viz_app PUBLIC GL_SILENCE_DEPRECATION)
-target_include_directories(viz_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/external")
+target_include_directories(viz_app PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/external"
+    "${CMAKE_CURRENT_SOURCE_DIR}/external/imgui"
+    "${CMAKE_CURRENT_SOURCE_DIR}/external/imgui/backends")
 
 if(APPLE)
     find_package(OpenGL REQUIRED)
     target_link_libraries(viz_app glfw ${OPENGL_LIBRARIES})
 elseif(WIN32)
     find_package(GLEW REQUIRED)
-    # Vcpkg definuje target GLEW::GLEW nebo GLEW::glew, 
+    # Vcpkg definuje target GLEW::GLEW nebo GLEW::glew,
     # pro jistotu použijeme proměnné, které fungují vždy:
     target_link_libraries(viz_app glfw ${GLEW_LIBRARIES} glm::glm opengl32)
     target_include_directories(viz_app PRIVATE ${GLEW_INCLUDE_DIRS})
+    target_compile_definitions(viz_app PRIVATE IMGUI_IMPL_OPENGL_LOADER_GLEW)
 endif()
 
 set(HOOK_SOURCE "${CMAKE_SOURCE_DIR}/scripts/pre-commit-hook.sh")

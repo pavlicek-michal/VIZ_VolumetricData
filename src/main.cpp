@@ -16,12 +16,19 @@
 #include <string>
 #include <vector>
 
+// ImGUI
+#include "imgui.h"
+#include "imgui_impl_glfw.h"
+#include "imgui_impl_opengl3.h"
+
 #include "clearview.hpp"
 #include "data.hpp"
 #include "input.hpp"
 
 const unsigned int SCR_WIDTH = 800;
 const unsigned int SCR_HEIGHT = 600;
+
+VisualizationParams vizParams;
 
 GLuint compileSingleShader(GLenum type, const std::string &source)
 {
@@ -99,7 +106,13 @@ int main()
 	}
 #endif
 
-	glfwSetKeyCallback(window, key_callback);
+	// Setup ImGui
+	IMGUI_CHECKVERSION();
+	ImGui::CreateContext();
+	ImGuiIO &io = ImGui::GetIO();
+	ImGui::StyleColorsDark();
+	ImGui_ImplGlfw_InitForOpenGL(window, true);
+	ImGui_ImplOpenGL3_Init("#version 410");
 
 	// LOADING CT DATA
 	print(LogStatus::INFO, LogSystem::IO, "Loading .png CT data...", "");
@@ -279,8 +292,8 @@ int main()
 			glfwSetWindowShouldClose(window, true); // exit
 		}
 
-		// MOUSE
-		glfwSetMouseButtonCallback(window, mouse_button_callback);
+		ImGuiIO &imguiIO = ImGui::GetIO();
+		processVisualizationInput(window, imguiIO, vizParams);
 
 		int windowWidth, windowHeight;
 		glfwGetWindowSize(window, &windowWidth, &windowHeight);
@@ -307,7 +320,7 @@ int main()
 
 		// SHADER
 		GLuint shaderProgram = dvrProgram;
-		switch (currentVisualisationMode)
+		switch (vizParams.visualizationMode)
 		{
 			case DVR:
 				shaderProgram = dvrProgram;
@@ -349,7 +362,7 @@ int main()
 		glUniform3fv(cameraPosLoc, 1, glm::value_ptr(objectCameraPos));
 		glUniform2f(mousePosLoc, (float)currentMousePosition.x, (float)currentMousePosition.y);
 
-		if (currentVisualisationMode == CLEARVIEW)
+		if (vizParams.visualizationMode == CLEARVIEW)
 		{
 			glBindFramebuffer(GL_FRAMEBUFFER, clearViewFBO);
 			glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
@@ -440,8 +453,8 @@ int main()
 			// UNIFORMS
 
 			// parameters for Bruckner
-			glUniform1f(glGetUniformLocation(shaderProgram, "uKt"), 1.0f);
-			glUniform1f(glGetUniformLocation(shaderProgram, "uKs"), 0.5f);
+			glUniform1f(glGetUniformLocation(shaderProgram, "uKt"), vizParams.kt);
+			glUniform1f(glGetUniformLocation(shaderProgram, "uKs"), vizParams.ks);
 
 			glActiveTexture(GL_TEXTURE1);
 			glBindTexture(GL_TEXTURE_1D, tfTexture);
@@ -459,9 +472,52 @@ int main()
 			glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
 		}
 
+		// ImGui UI
+		ImGui_ImplOpenGL3_NewFrame();
+		ImGui_ImplGlfw_NewFrame();
+		ImGui::NewFrame();
+
+		ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
+		ImGui::SetNextWindowSize(ImVec2(300, 400), ImGuiCond_FirstUseEver);
+		ImGui::Begin("Visualization Controls");
+
+		// Visualization mode selector
+		const char *modes[] = {"DVR", "Bruckner", "Importance", "ClearView"};
+		int modeInt = (int)vizParams.visualizationMode;
+		if (ImGui::Combo("Visualization Mode", &modeInt, modes, IM_ARRAYSIZE(modes)))
+		{
+			vizParams.visualizationMode = (VisualisationMode)modeInt;
+		}
+
+		ImGui::Separator();
+		ImGui::Text("Bruckner Parameters");
+		ImGui::SliderFloat("Kt (transmittance)", &vizParams.kt, 0.0f, 3.0f);
+		ImGui::SliderFloat("Ks (shadow)", &vizParams.ks, 0.0f, 2.0f);
+
+		ImGui::Separator();
+		ImGui::Text("Transfer Function");
+		ImGui::SliderFloat("TF Scale", &vizParams.tfScale, 0.1f, 5.0f);
+		ImGui::SliderFloat("TF Bias", &vizParams.tfBias, -1.0f, 1.0f);
+
+		ImGui::Separator();
+		if (ImGui::CollapsingHeader("Debug Info"))
+		{
+			ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
+			ImGui::Text("Window Size: %d x %d", frameWidth, frameHeight);
+		}
+
+		ImGui::End();
+
+		ImGui::Render();
+		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+
 		glfwSwapBuffers(window);
 		glfwPollEvents();
 	}
+
+	ImGui_ImplOpenGL3_Shutdown();
+	ImGui_ImplGlfw_Shutdown();
+	ImGui::DestroyContext();
 
 	glfwTerminate();
 	return 0;
