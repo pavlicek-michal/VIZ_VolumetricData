@@ -67,8 +67,10 @@ void main()
 	float curvature = length(normal - normalLeft) + length(normal - normalRight) +
 					  length(normal - normalUp) + length(normal - normalDown);
 
-	float curvatureScale = 5.0;
+	float curvatureScale = 2.0;
 	float scaledCurvature = curvature * curvatureScale;
+
+	scaledCurvature = min(scaledCurvature, 0.7);
 
 	float dist = length(hotspotPos - position);
 	float radialFactor = dist / hotspotRadius;
@@ -80,25 +82,20 @@ void main()
 	vec3 skinColor = vec3(0.8, 0.6, 0.4);
 	vec3 boneColor = vec3(1.0, 1.0, 1.0);
 
-	// 1. Light the Skin (using your standard Phong or the paper's custom skin shader)
 	skinColor = phong(normal, normalize(vec3(1.0, 1.0, 1.0)), normalize(-position)) * skinColor;
 
-	// 2. Light the Bone (using ClearView's empirical bone shader)
 	if (length(positionFocus) > 0.01)
 	{
-		vec3 L = normalize(vec3(1.0, 1.0, 1.0)); // Light dir
-		vec3 N = normalize(normalFocus);		 // Bone normal
-		vec3 V = normalize(-positionFocus);		 // View dir
+		vec3 L = normalize(vec3(1.0, 1.0, 1.0));
+		vec3 N = normalize(normalFocus);
+		vec3 V = normalize(-positionFocus);
 
-		// Calculate ClearView weights
 		float A_bone = 0.5 * dot(L, N) + 0.5;
 		float B_bone = 0.7 - 0.3 * dot(L, V);
 		float C_bone = B_bone * (0.5 - 0.5 * dot(V, N));
 
-		// Combine for final intensity (clamped between 0 and 1)
 		float boneIntensity = clamp(0.6 * A_bone + 0.5 * C_bone, 0.0, 1.0);
 
-		// Apply to base color (or use this as UV.x to sample a 1D gradient texture)
 		boneColor = boneColor * boneIntensity;
 	}
 	else
@@ -106,11 +103,10 @@ void main()
 		boneColor = vec3(0.0, 0.0, 0.0);
 	}
 
-	// 3. Mix skin and bone
 	vec4 finalColor = mix(vec4(skinColor, 1.0), vec4(boneColor, 1.0), trans);
 
 	// green ring only at the radius boundary
-	if (radialFactor > 0.93 && radialFactor < 0.98)
+	if (radialFactor > 0.95 && radialFactor < 1.0)
 	{
 		FragColor = vec4(0.0, 1.0, 0.0, 1.0);
 		return;

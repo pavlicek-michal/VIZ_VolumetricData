@@ -16,6 +16,7 @@
 #include <string>
 #include <vector>
 
+#include "clearview.hpp"
 #include "data.hpp"
 #include "input.hpp"
 
