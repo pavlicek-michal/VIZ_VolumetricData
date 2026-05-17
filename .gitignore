@@ -5,3 +5,4 @@ viz_app
 Release/glew32.dll
 Release/glfw3.dll
 Release/viz_app.exe
+imgui.ini
