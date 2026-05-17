@@ -440,6 +440,11 @@ int main()
 			glUniform3f(glGetUniformLocation(compositeProgram, "uSavedHit"), lockedHitPos.x,
 						lockedHitPos.y, lockedHitPos.z);
 
+			glm::vec3 cameraPos = glm::vec3(0.0f, 0.0f, 2.0f);
+			glm::vec3 objectCameraPos = glm::vec3(glm::inverse(model) * glm::vec4(cameraPos, 1.0f));
+			glUniform3f(glGetUniformLocation(compositeProgram, "uCameraPos"), objectCameraPos.x,
+						objectCameraPos.y, objectCameraPos.z);
+
 			glBindVertexArray(quadVAO);
 			glDrawArrays(GL_TRIANGLES, 0, 6);
 		}

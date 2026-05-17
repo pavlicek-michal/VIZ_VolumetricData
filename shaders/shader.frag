@@ -23,8 +23,8 @@ uniform float uKs; // Bruckner sharpness
 float magnifierSize = 140.0;
 const float THRESHOLD = 0.5;
 
-// phong
-vec3 lightDir = normalize(vec3(1.0, 1.0, 1.0));
+// phong - light direction blended between camera view and fixed direction
+vec3 fixedLight = normalize(vec3(1.0, 1.0, 1.0));
 
 struct Ray
 {
@@ -147,6 +147,7 @@ void main()
 
 			vec3 normal = normalize(grad);
 			vec3 viewDir = normalize(uCameraPos - vPos);
+			vec3 lightDir = normalize(viewDir + fixedLight);
 			vec3 phongColor = phong(normal, lightDir, viewDir);
 			color.rgb *= phongColor;
 

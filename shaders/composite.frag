@@ -13,6 +13,7 @@ uniform sampler2D normalTextureFocus;
 uniform vec2 uMousePos;
 uniform vec2 uResolution;
 uniform vec3 uSavedHit;
+uniform vec3 uCameraPos;
 
 vec3 hotspotPos = vec3(0.221191, 0.197144, 0.498535); // focus point C
 float hotspotRadius = 0.35;
@@ -82,11 +83,14 @@ void main()
 	vec3 skinColor = vec3(0.8, 0.6, 0.4);
 	vec3 boneColor = vec3(1.0, 1.0, 1.0);
 
-	skinColor = phong(normal, normalize(vec3(1.0, 1.0, 1.0)), normalize(-position)) * skinColor;
+	vec3 viewDir = normalize(uCameraPos - position);
+	vec3 fixedLight = normalize(vec3(1.0, 1.0, 1.0));
+	vec3 lightDir = normalize(viewDir + fixedLight);
+	skinColor = phong(normal, lightDir, viewDir) * skinColor;
 
 	if (length(positionFocus) > 0.01)
 	{
-		vec3 L = normalize(vec3(1.0, 1.0, 1.0));
+		vec3 L = normalize(normalize(uCameraPos - positionFocus) + fixedLight);
 		vec3 N = normalize(normalFocus);
 		vec3 V = normalize(-positionFocus);
 
@@ -95,8 +99,8 @@ void main()
 		float C_bone = B_bone * (0.5 - 0.5 * dot(V, N));
 
 		float boneIntensity = clamp(0.6 * A_bone + 0.5 * C_bone, 0.0, 1.0);
-
-		boneColor = boneColor * boneIntensity;
+		float ambientBone = 0.4;
+		boneColor = boneColor * (ambientBone + (1.0 - ambientBone) * boneIntensity);
 	}
 	else
 	{
