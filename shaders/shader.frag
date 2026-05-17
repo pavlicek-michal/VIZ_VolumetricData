@@ -1,15 +1,7 @@
 in vec3 vPos;
 in vec3 vTexCoord;
 
-#if defined(MODE_CLEARVIEW)
-layout(location = 0) out vec4 outPosition;
-layout(location = 1) out vec4 outNormal;
-layout(location = 2) out vec4 outPositionFocus;
-layout(location = 3) out vec4 outNormalFocus;
-bool foundSkin = false;
-#else
 layout(location = 0) out vec4 FragColor;
-#endif
 
 uniform vec3 uCameraPos;
 uniform sampler3D uVolumeData;
@@ -18,10 +10,6 @@ uniform vec2 uMousePos;
 
 uniform float uKt; // Bruckner depth
 uniform float uKs; // Bruckner sharpness
-
-// ClearView
-float magnifierSize = 140.0;
-const float THRESHOLD = 0.5;
 
 // phong - light direction blended between camera view and fixed direction
 vec3 fixedLight = normalize(vec3(1.0, 1.0, 1.0));
@@ -101,13 +89,6 @@ vec3 phong(vec3 normal, vec3 lightDir, vec3 viewDir)
 
 void main()
 {
-#if defined(MODE_CLEARVIEW)
-	outPosition = vec4(0.0);
-	outNormal = vec4(0.0);
-	outPositionFocus = vec4(0.0);
-	outNormalFocus = vec4(0.0);
-#endif
-
 	// defines the box containing the ct head data. same values as vertices in
 	// main.cpp
 	vec3 boxMin = vec3(-0.5, -0.5, -0.44);
@@ -177,7 +158,6 @@ void main()
 			float modulation = pow(clamp(gradMag, 0.001, 1.0), exponent);
 
 			currentAlpha *= modulation;
-#elif defined(MODE_CLEARVIEW)
 #elif defined(MODE_PINTO)
 			// IMPORTANCE-AWARE
 
@@ -216,35 +196,16 @@ void main()
 			}
 #endif
 
-#if defined(MODE_CLEARVIEW)
-			// skin
-			if (!foundSkin && density > 0.2)
-			{
-				outPosition = vec4(currTex, 1.0);
-				outNormal = vec4(normal, 1.0);
-				foundSkin = true;
-			}
-			else if (foundSkin && density > 0.35) // bone
-			{
-				outPositionFocus = vec4(currTex, 1.0);
-				outNormalFocus = vec4(normal, 1.0);
-				break;
-			}
-#else
 			// Standard Front-to-back composition
 			float weight = (1.0 - accumulatedColor.a) * currentAlpha;
 			accumulatedColor.rgb += weight * color.rgb;
 			accumulatedColor.a += weight;
-
-#endif
 		}
 
 		if (accumulatedColor.a >= 0.95)
 			break;
 		currTex += texStep;
 
-#if !defined(MODE_CLEARVIEW)
 		FragColor = vec4(accumulatedColor.rgb, 1.0);
-#endif
 	}
 }

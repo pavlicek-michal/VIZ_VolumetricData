@@ -114,6 +114,15 @@ int main()
 	ImGui_ImplGlfw_InitForOpenGL(window, true);
 	ImGui_ImplOpenGL3_Init("#version 410");
 
+	// TODO: Implement ImGui tweaking
+	VolumeLayer skinLayer = {0.2f, glm::vec3(0.83f, 0.83f, 1.0f), SKIN, CONTEXT_LAYER};
+	VolumeLayer boneLayer = {0.35f, glm::vec3(0.86f, 0.7f, 0.7f), BONE, CONTEXT_LAYER};
+	VolumeLayer enamelLayer = {0.85f, glm::vec3(0.0f, 1.0, 0.0f), DIFFUSE, FOCUS_LAYER};
+
+	activeLayers.push_back(skinLayer);
+	activeLayers.push_back(boneLayer);
+	activeLayers.push_back(enamelLayer);
+
 	// LOADING CT DATA
 	print(LogStatus::INFO, LogSystem::IO, "Loading .png CT data...", "");
 
@@ -199,17 +208,18 @@ int main()
 
 	std::string dvrCode = "#version 410 core\n#define MODE_DVR\n" + fragSourceStr;
 	std::string brucknerCode = "#version 410 core\n#define MODE_BRUCKNER\n" + fragSourceStr;
-	std::string clearViewCode = "#version 410 core\n#define MODE_CLEARVIEW\n" + fragSourceStr;
 	std::string pintoCode = "#version 410 core\n#define MODE_PINTO\n" + fragSourceStr;
 
 	GLuint dvrProgram = createShaderProgram(vertSourceStr, dvrCode);
 	GLuint brucknerProgram = createShaderProgram(vertSourceStr, brucknerCode);
-	GLuint clearViewProgram = createShaderProgram(vertSourceStr, clearViewCode);
 	GLuint pintoProgram = createShaderProgram(vertSourceStr, pintoCode);
 
 	std::string compVert = loadShaderSource("shaders/composite.vert");
 	std::string compFrag = loadShaderSource("shaders/composite.frag");
 	GLuint compositeProgram = createShaderProgram(compVert, compFrag);
+
+	std::string clearviewFrag = loadShaderSource("shaders/clearview.frag");
+	GLuint clearViewProgram = createShaderProgram(vertSourceStr, clearviewFrag);
 
 	glBindVertexArray(0);
 
@@ -236,51 +246,47 @@ int main()
 	//////
 
 	// textures for clearview
+	std::vector<GLuint> clearviewPositionTextures(activeLayers.size());
+	std::vector<GLuint> clearviewNormalTextures(activeLayers.size());
 
-	/// context
-	GLuint posTexture, normalTexture;
-	glGenTextures(1, &posTexture);
-	glBindTexture(GL_TEXTURE_2D, posTexture);
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	for (int i = 0; i < activeLayers.size(); i++)
+	{
+		glGenTextures(1, &clearviewPositionTextures[i]);
+		glBindTexture(GL_TEXTURE_2D, clearviewPositionTextures[i]);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT,
+					 NULL);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
-	glGenTextures(1, &normalTexture);
-	glBindTexture(GL_TEXTURE_2D, normalTexture);
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-
-	// focus
-	GLuint posTextureFocus, normalTextureFocus;
-	glGenTextures(1, &posTextureFocus);
-	glBindTexture(GL_TEXTURE_2D, posTextureFocus);
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-
-	glGenTextures(1, &normalTextureFocus);
-	glBindTexture(GL_TEXTURE_2D, normalTextureFocus);
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+		glGenTextures(1, &clearviewNormalTextures[i]);
+		glBindTexture(GL_TEXTURE_2D, clearviewNormalTextures[i]);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT,
+					 NULL);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	}
 
 	// fbos for clearview
 	GLuint clearViewFBO;
 	glGenFramebuffers(1, &clearViewFBO);
 	glBindFramebuffer(GL_FRAMEBUFFER, clearViewFBO);
 
-	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, posTexture, 0);
-	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, normalTexture, 0);
-	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, GL_TEXTURE_2D, posTextureFocus, 0);
-	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT3, GL_TEXTURE_2D, normalTextureFocus,
-						   0);
+	// Create depth renderbuffer
+	GLuint depthRBO;
+	glGenRenderbuffers(1, &depthRBO);
+	glBindRenderbuffer(GL_RENDERBUFFER, depthRBO);
+	glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, SCR_WIDTH, SCR_HEIGHT);
+	glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthRBO);
+
+	// Attach first layer textures for validation
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+						   clearviewPositionTextures[0], 0);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D,
+						   clearviewNormalTextures[0], 0);
 
 	// Multi render target
-	GLuint attachments[4] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2,
-							 GL_COLOR_ATTACHMENT3};
-	glDrawBuffers(4, attachments);
-
+	GLuint attachments[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+	glDrawBuffers(2, attachments);
 	if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
 		std::cout << "ERROR::FRAMEBUFFER:: Framebuffer is not complete!" << std::endl;
 
@@ -366,7 +372,6 @@ int main()
 		{
 			glBindFramebuffer(GL_FRAMEBUFFER, clearViewFBO);
 			glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
-			glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 			glEnable(GL_DEPTH_TEST);
 
 			glActiveTexture(GL_TEXTURE0);
@@ -374,23 +379,23 @@ int main()
 			glUniform1i(glGetUniformLocation(clearViewProgram, "uVolumeData"), 0);
 
 			glBindVertexArray(VAO);
-			glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
 
-			/*
-				// get the posTexture on host
-				std::vector<float> posData(SCR_WIDTH * SCR_HEIGHT * 4);
-				glBindTexture(GL_TEXTURE_2D, posTexture);
-				glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_FLOAT, posData.data());
+			for (size_t i = 0; i < activeLayers.size(); i++)
+			{
+				glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+									   clearviewPositionTextures[i], 0);
+				glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D,
+									   clearviewNormalTextures[i], 0);
 
-				// print middle pixel pos for debugging
-				int midX = SCR_WIDTH / 2;
-				int midY = SCR_HEIGHT / 2;
-				int midIndex = (midY * SCR_WIDTH + midX) * 4;
-				std::cout << "Middle pixel position: (" << posData[midIndex] << ", "
-						<< posData[midIndex + 1] << ", " << posData[midIndex + 2] << ")" <<
-				std::endl;
-			*/
+				glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
+				glUniform1f(glGetUniformLocation(clearViewProgram, "uIsoValue"),
+							activeLayers[i].isoValue);
+
+				glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
+			}
+
+			// saving the position of clearview focus
 			if (captureNewHit)
 			{
 				glBindFramebuffer(GL_FRAMEBUFFER, clearViewFBO);
@@ -417,26 +422,45 @@ int main()
 			glDisable(GL_DEPTH_TEST);
 
 			glUseProgram(compositeProgram);
-			glActiveTexture(GL_TEXTURE0);
-			glBindTexture(GL_TEXTURE_2D, posTexture);
-			glUniform1i(glGetUniformLocation(compositeProgram, "posTexture"), 0);
-			glActiveTexture(GL_TEXTURE1);
-			glBindTexture(GL_TEXTURE_2D, normalTexture);
-			glUniform1i(glGetUniformLocation(compositeProgram, "normalTexture"), 1);
-			glActiveTexture(GL_TEXTURE2);
-			glBindTexture(GL_TEXTURE_2D, posTextureFocus);
-			glUniform1i(glGetUniformLocation(compositeProgram, "posTextureFocus"), 2);
-			glActiveTexture(GL_TEXTURE3);
-			glBindTexture(GL_TEXTURE_2D, normalTextureFocus);
-			glUniform1i(glGetUniformLocation(compositeProgram, "normalTextureFocus"), 3);
+
+			glUniform1i(glGetUniformLocation(compositeProgram, "uNumLayers"), activeLayers.size());
+
+			for (size_t i = 0; i < activeLayers.size(); i++)
+			{
+				glActiveTexture(GL_TEXTURE0 + (i * 2));
+				glBindTexture(GL_TEXTURE_2D, clearviewPositionTextures[i]);
+				std::string posName = "uPosTextures[" + std::to_string(i) + "]";
+				glUniform1i(glGetUniformLocation(compositeProgram, posName.c_str()), (i * 2));
+
+				glActiveTexture(GL_TEXTURE0 + (i * 2) + 1);
+				glBindTexture(GL_TEXTURE_2D, clearviewNormalTextures[i]);
+				std::string normName = "uNormTextures[" + std::to_string(i) + "]";
+				glUniform1i(glGetUniformLocation(compositeProgram, normName.c_str()), (i * 2) + 1);
+
+				std::string isoName = "uIsoValues[" + std::to_string(i) + "]";
+				glUniform1f(glGetUniformLocation(compositeProgram, isoName.c_str()),
+							activeLayers[i].isoValue);
+
+				std::string colorName = "uColors[" + std::to_string(i) + "]";
+				glUniform3f(glGetUniformLocation(compositeProgram, colorName.c_str()),
+							activeLayers[i].color.r, activeLayers[i].color.g,
+							activeLayers[i].color.b);
+
+				std::string shaderName = "uShaderTypes[" + std::to_string(i) + "]";
+				glUniform1i(glGetUniformLocation(compositeProgram, shaderName.c_str()),
+							(int)activeLayers[i].shaderType);
+
+				std::string typeName = "uLayerTypes[" + std::to_string(i) + "]";
+				glUniform1i(glGetUniformLocation(compositeProgram, typeName.c_str()),
+							(int)activeLayers[i].layerType);
+			}
 
 			glUniform2f(glGetUniformLocation(compositeProgram, "uResolution"), (float)frameWidth,
 						(float)frameHeight);
 
 			// mouse
 			glUniform2f(glGetUniformLocation(compositeProgram, "uMousePos"),
-						clearviewMoveFocus ? (float)currentMousePosition.x : -1.0f,
-						clearviewMoveFocus ? (float)currentMousePosition.y : -1.0f);
+						(float)currentMousePosition.x, (float)currentMousePosition.y);
 			glUniform3f(glGetUniformLocation(compositeProgram, "uSavedHit"), lockedHitPos.x,
 						lockedHitPos.y, lockedHitPos.z);
 

@@ -11,13 +11,16 @@
 
 enum LayerType
 {
-	FOCUS_LAYER,
+	FOCUS_LAYER = 0,
 	CONTEXT_LAYER
 };
 
 enum ShaderType
 {
-	TODO
+	DIFFUSE = 0,
+	COOL_TO_WARM,
+	SKIN,
+	BONE,
 };
 
 struct VolumeLayer
