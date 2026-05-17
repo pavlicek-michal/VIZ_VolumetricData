@@ -4,57 +4,51 @@
 VisualisationMode currentVisualisationMode = DVR;
 MousePositon currentMousePosition = {0.0, 0.0};
 
+bool clearviewMoveFocus = true;
+glm::vec3 lockedHitPos = glm::vec3(0.0f);
+bool captureNewHit = false;
+
+static void switch_visualization_mode(int key, VisualisationMode &mode)
+{
+	if (key == GLFW_KEY_1)
+	{
+		mode = DVR;
+		print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "DVR (0)");
+	}
+	else if (key == GLFW_KEY_2)
+	{
+		mode = BRUCKNER;
+		print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "BRUCKNER (1)");
+	}
+	else if (key == GLFW_KEY_3)
+	{
+		mode = IMPORTANCE;
+		print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "IMPORTANCE (2)");
+	}
+	else if (key == GLFW_KEY_4)
+	{
+		mode = CLEARVIEW;
+		print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "CLEARVIEW (3)");
+	}
+}
+
 void key_callback(GLFWwindow *window, int key, int scancode, int action, int mods)
 {
 	if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
 		glfwSetWindowShouldClose(window, true);
 
-	// change mode
 	if (action == GLFW_PRESS)
-	{
-		if (key == GLFW_KEY_1)
-		{
-			currentVisualisationMode = DVR;
-			print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "DVR (0)");
-		}
-		else if (key == GLFW_KEY_2)
-		{
-			currentVisualisationMode = BRUCKNER;
-			print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "BRUCKNER (1)");
-		}
-		else if (key == GLFW_KEY_3)
-		{
-			currentVisualisationMode = IMPORTANCE;
-			print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "IMPORTANCE (2)");
-		}
-		else if (key == GLFW_KEY_4)
-		{
-			currentVisualisationMode = CLEARVIEW;
-			print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "CLEARVIEW (3)");
-		}
-	}
+		switch_visualization_mode(key, currentVisualisationMode);
 }
-
-bool clearviewMoveFocus = true;
-glm::vec3 lockedHitPos = glm::vec3(0.0f);
-bool captureNewHit = false;
 
 void mouse_button_callback(GLFWwindow *window, int button, int action, int mods)
 {
-	bool leftMouseButtonPressed = false;
 	if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 	{
-		if (action == GLFW_PRESS)
-		{
-			clearviewMoveFocus = !clearviewMoveFocus;
-			if (!clearviewMoveFocus)
-				captureNewHit = true;
-			print(LogStatus::INFO, LogSystem::IO, "Mouse Interaction", "Left button pressed");
-		}
-		else if (action == GLFW_RELEASE)
-		{
-			return;
-		}
+		clearviewMoveFocus = !clearviewMoveFocus;
+		if (!clearviewMoveFocus)
+			captureNewHit = true;
+		print(LogStatus::INFO, LogSystem::IO, "Mouse Interaction", "Left button pressed");
 	}
 }
 
@@ -64,25 +58,15 @@ void processVisualizationInput(GLFWwindow *window, ImGuiIO &imguiIO, Visualizati
 {
 	if (!imguiIO.WantCaptureKeyboard)
 	{
-		if (glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS)
+		for (int key = GLFW_KEY_1; key <= GLFW_KEY_4; ++key)
 		{
-			vizParams.visualizationMode = DVR;
-			print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "DVR (0)");
-		}
-		else if (glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS)
-		{
-			vizParams.visualizationMode = BRUCKNER;
-			print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "BRUCKNER (1)");
-		}
-		else if (glfwGetKey(window, GLFW_KEY_3) == GLFW_PRESS)
-		{
-			vizParams.visualizationMode = IMPORTANCE;
-			print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "IMPORTANCE (2)");
-		}
-		else if (glfwGetKey(window, GLFW_KEY_4) == GLFW_PRESS)
-		{
-			vizParams.visualizationMode = CLEARVIEW;
-			print(LogStatus::INFO, LogSystem::IO, "Switching visualisation mode", "CLEARVIEW (3)");
+			if (glfwGetKey(window, key) == GLFW_PRESS)
+			{
+				switch_visualization_mode(key, vizParams.visualizationMode);
+				if (key == GLFW_KEY_4)
+					clearviewMoveFocus = true;
+				break;
+			}
 		}
 	}
 
