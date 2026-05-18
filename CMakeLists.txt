@@ -28,6 +28,8 @@ add_executable(viz_app src/main.cpp external/stb_image.h
     src/input.hpp
     src/clearview.cpp
     src/clearview.hpp
+    src/gui.cpp
+    src/gui.hpp
     ${IMGUI_SOURCES}
 )
 
