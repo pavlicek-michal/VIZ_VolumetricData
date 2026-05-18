@@ -60,6 +60,11 @@ void renderGUI(VisualizationParams &vizParams, std::vector<VolumeLayer> &activeL
 			// vizParams.importanceMode = vizParams.importanceMode;
 		}
 
+		ImGui::Separator();
+		ImGui::Text("Focus Border");
+		ImGui::Checkbox("Enable Focus Border", &vizParams.focusBorderEnabled);
+		ImGui::ColorEdit3("Focus Border Color", &vizParams.focusBorderColor.r);
+
 		if (ImGui::CollapsingHeader("Active Layers", ImGuiTreeNodeFlags_DefaultOpen))
 		{
 			for (size_t i = 0; i < activeLayers.size(); i++)

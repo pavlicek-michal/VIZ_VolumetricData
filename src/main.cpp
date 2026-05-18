@@ -215,6 +215,11 @@ int main()
 						vizParams.curvatureScale);
 			glUniform1i(glGetUniformLocation(compositeProgram, "uImportanceMode"),
 						vizParams.importanceMode);
+			glUniform1i(glGetUniformLocation(compositeProgram, "uFocusBorderEnabled"),
+						vizParams.focusBorderEnabled ? GL_TRUE : GL_FALSE);
+			glUniform3f(glGetUniformLocation(compositeProgram, "uFocusBorderColor"),
+						vizParams.focusBorderColor.r, vizParams.focusBorderColor.g,
+						vizParams.focusBorderColor.b);
 
 			for (size_t i = 0; i < activeLayers.size(); i++)
 			{

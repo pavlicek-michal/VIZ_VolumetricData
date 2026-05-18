@@ -27,6 +27,8 @@ uniform float uCurvatureScale = 1.0;
 uniform vec3 uLightDir;
 
 uniform int uImportanceMode = 2;
+uniform bool uFocusBorderEnabled = false;
+uniform vec3 uFocusBorderColor = vec3(0.2, 0.2, 0.2);
 
 struct HitData
 {
@@ -217,6 +219,22 @@ void main()
 	}
 
 	vec4 finalColor = vec4(0.0);
+
+	// if the outermost layer is on the radius of the hotspot [0.95 - 1], do focus border
+	if (uFocusBorderEnabled)
+	{
+		for (int i = 0; i < validHits; i++)
+		{
+			if (hits[i].shaderType == 2 && // skin
+				length(C - hits[0].pos) >= 0.95 * uHotspotRadius &&
+				length(C - hits[0].pos) <= uHotspotRadius)
+			{
+				finalColor = vec4(uFocusBorderColor, 0.7);
+				FragColor = finalColor;
+				return;
+			}
+		}
+	}
 
 	for (int i = 0; i < validHits; i++)
 	{
