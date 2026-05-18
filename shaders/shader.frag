@@ -10,9 +10,7 @@ uniform vec2 uMousePos;
 
 uniform float uKt; // Bruckner depth
 uniform float uKs; // Bruckner sharpness
-
-// phong - light direction blended between camera view and fixed direction
-vec3 fixedLight = normalize(vec3(1.0, 1.0, 1.0));
+uniform vec3 uLightDir;
 
 struct Ray
 {
@@ -128,7 +126,7 @@ void main()
 
 			vec3 normal = normalize(grad);
 			vec3 viewDir = normalize(uCameraPos - vPos);
-			vec3 lightDir = normalize(viewDir + fixedLight);
+			vec3 lightDir = normalize(viewDir + uLightDir);
 			vec3 phongColor = phong(normal, lightDir, viewDir);
 			color.rgb *= phongColor;
 

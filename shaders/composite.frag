@@ -24,6 +24,7 @@ uniform vec3 uCameraPos;
 
 uniform float uHotspotRadius = 0.3;
 uniform float uCurvatureScale = 1.0;
+uniform vec3 uLightDir;
 
 struct HitData
 {
@@ -53,7 +54,7 @@ vec3 coolToWarmLUT(float index)
 
 vec3 applyShader(HitData hitData)
 {
-	vec3 lightDir = normalize(uCameraPos - hitData.pos);
+	vec3 lightDir = normalize(uLightDir);
 
 	vec3 N = hitData.norm;
 	vec3 V = normalize(uCameraPos - hitData.pos);
@@ -61,7 +62,7 @@ vec3 applyShader(HitData hitData)
 
 	if (hitData.shaderType == 0) // Diffuse
 	{
-		vec3 ambient = vec3(1.0);
+		vec3 ambient = vec3(0.7);
 
 		// Diffuse
 		float diff = max(dot(hitData.norm, lightDir), 0.0);

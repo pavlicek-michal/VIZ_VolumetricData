@@ -50,7 +50,11 @@ struct VisualizationParams
 
 	// CLEARVIEW
 	float hotspotRadius = 0.3f;
-	float curvatureScale = 2.0f;
+	float curvatureScale = 0.5f;
+
+	glm::vec3 lightDirWorld = glm::normalize(glm::vec3(0.0f, 0.0f, -1.0f));
+	glm::vec3 lightPos = glm::vec3(2.0f, 2.0f, 2.0f);
+	float timeRotation = 2.9f;
 };
 
 struct ImGuiIO;

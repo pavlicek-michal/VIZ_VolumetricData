@@ -66,7 +66,8 @@ int main()
 	initializeGUI(window);
 
 	// TODO: Implement ImGui tweaking
-	activeLayers.push_back({0.2f, glm::vec3(0.5f, 0.0f, 0.5f), SKIN, CONTEXT_LAYER});
+	// activeLayers.push_back({0.2f, glm::vec3(0.5f, 0.0f, 0.5f), SKIN, CONTEXT_LAYER});
+	activeLayers.push_back({0.2f, glm::vec3(0.27f, 0.27f, 0.38f), SKIN, CONTEXT_LAYER});
 	activeLayers.push_back({0.35f, glm::vec3(0.86f, 0.7f, 0.7f), BONE, CONTEXT_LAYER});
 	activeLayers.push_back({0.85f, glm::vec3(0.0f, 1.0, 0.0f), DIFFUSE, FOCUS_LAYER});
 
@@ -145,10 +146,11 @@ int main()
 
 		// MATH
 		glm::vec3 cameraPos = glm::vec3(0.0f, 0.0f, 2.0f);
+		glm::vec3 lightDirWorld = vizParams.lightDirWorld;
 
 		glm::mat4 model = glm::mat4(1.0f);
+		// float timeRotation = vizParams.timeRotation;
 		float timeRotation = (float)glfwGetTime() * 0.5f;
-		// timeRotation = 2.4f;
 		model = glm::rotate(model, timeRotation, glm::vec3(0.0f, 1.0f, 0.0f));
 		model = glm::rotate(model, glm::radians(90.0f), glm::vec3(1.0f, 0.0f, 0.0f));
 		glm::mat4 view =
@@ -158,15 +160,19 @@ int main()
 		glm::mat4 mvp = projection * view * model;
 
 		glm::vec3 objectCameraPos = glm::vec3(glm::inverse(model) * glm::vec4(cameraPos, 1.0f));
+		glm::vec3 objectLightDir =
+			glm::normalize(glm::vec3(glm::inverse(model) * glm::vec4(lightDirWorld, 0.0f)));
 
 		int mvpLoc = glGetUniformLocation(shaderProgram, "uMVP");
 		int cameraPosLoc = glGetUniformLocation(shaderProgram, "uCameraPos");
 		int mousePosLoc = glGetUniformLocation(shaderProgram, "uMousePos");
+		int lightDirLoc = glGetUniformLocation(shaderProgram, "uLightDir");
 
 		// Global uniforms
 		glUniformMatrix4fv(mvpLoc, 1, GL_FALSE, glm::value_ptr(mvp));
 		glUniform3fv(cameraPosLoc, 1, glm::value_ptr(objectCameraPos));
 		glUniform2f(mousePosLoc, (float)currentMousePosition.x, (float)currentMousePosition.y);
+		glUniform3fv(lightDirLoc, 1, glm::value_ptr(objectLightDir));
 
 		if (vizParams.visualizationMode == CLEARVIEW)
 		{
@@ -250,10 +256,11 @@ int main()
 			glUniform2f(glGetUniformLocation(compositeProgram, "uMousePos"), hotspotPos.x,
 						hotspotPos.y);
 
-			glm::vec3 cameraPos = glm::vec3(0.0f, 0.0f, 2.0f);
-			glm::vec3 objectCameraPos = glm::vec3(glm::inverse(model) * glm::vec4(cameraPos, 1.0f));
+			glm::vec3 compositeLightDir = objectLightDir;
 			glUniform3f(glGetUniformLocation(compositeProgram, "uCameraPos"), objectCameraPos.x,
 						objectCameraPos.y, objectCameraPos.z);
+			glUniform3f(glGetUniformLocation(compositeProgram, "uLightDir"), compositeLightDir.x,
+						compositeLightDir.y, compositeLightDir.z);
 
 			glBindVertexArray(gfx.quadVAO);
 			glDrawArrays(GL_TRIANGLES, 0, 6);
