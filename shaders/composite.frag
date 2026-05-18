@@ -26,6 +26,8 @@ uniform float uHotspotRadius = 0.3;
 uniform float uCurvatureScale = 1.0;
 uniform vec3 uLightDir;
 
+uniform int uImportanceMode = 2;
+
 struct HitData
 {
 	float depth;
@@ -116,14 +118,43 @@ vec3 applyShader(HitData hitData)
 	return hitData.color;
 }
 
+float calculateCurvature(vec3 norm, int layerIndex)
+{
+	vec3 normalLeft =
+		texture(uNormTextures[layerIndex], TexCoords + vec2(-1.0 / uResolution.x, 0)).xyz;
+	vec3 normalRight =
+		texture(uNormTextures[layerIndex], TexCoords + vec2(1.0 / uResolution.x, 0)).xyz;
+	vec3 normalUp =
+		texture(uNormTextures[layerIndex], TexCoords + vec2(0, -1.0 / uResolution.y)).xyz;
+	vec3 normalDown =
+		texture(uNormTextures[layerIndex], TexCoords + vec2(0, 1.0 / uResolution.y)).xyz;
+
+	float curvature = length(norm - normalLeft) + length(norm - normalRight) +
+					  length(norm - normalUp) + length(norm - normalDown);
+	return curvature;
+}
+
 void main()
 {
 	HitData hits[MAX_LAYERS];
 	int validHits = 0;
 
+	vec3 C = vec3(0.0);
+	vec3 focusLayerPosAtPixel = vec3(0.0);
+	bool focusFound = false;
+
+	for (int i = 0; i < uNumLayers; i++)
+	{
+		C = texture(uPosTextures[i], uMousePos / uResolution).xyz;
+		focusLayerPosAtPixel = texture(uPosTextures[i], TexCoords).xyz;
+		focusFound = true;
+		break;
+	}
+
 	for (int i = 0; i < uNumLayers; i++)
 	{
 		vec3 pos = texture(uPosTextures[i], TexCoords).xyz;
+		vec3 P = pos;
 		if (length(pos) > 0.01)
 		{
 			hits[validHits].pos = pos;
@@ -135,36 +166,34 @@ void main()
 			hits[validHits].layerType = uLayerTypes[i];
 
 			float alpha = 1.0;
-			if (uLayerTypes[i] == 1) // CONTEXT_LAYER
-			{
-				vec3 normalLeft =
-					texture(uNormTextures[i], TexCoords + vec2(-1.0 / uResolution.x, 0)).xyz;
-				vec3 normalRight =
-					texture(uNormTextures[i], TexCoords + vec2(1.0 / uResolution.x, 0)).xyz;
-				vec3 normalUp =
-					texture(uNormTextures[i], TexCoords + vec2(0, -1.0 / uResolution.y)).xyz;
-				vec3 normalDown =
-					texture(uNormTextures[i], TexCoords + vec2(0, 1.0 / uResolution.y)).xyz;
+			if (uLayerTypes[i] == 1)
+			{ // CONTEXT_LAYER
+				float s = uHotspotRadius;
+				float radialFactor = length(C - P) / s; // |C - P| / s
+				float importance = 0.0;
 
-				float curvature = length(norm - normalLeft) + length(norm - normalRight) +
-								  length(norm - normalUp) + length(norm - normalDown);
-				float scaledCurvature = min(curvature * uCurvatureScale, 0.7);
-
-				float dist = 999.0;
-				if (uMousePos.x >= 0.0 && uMousePos.y >= 0.0)
+				// Curvature-based
+				if (uImportanceMode == 0)
 				{
-					vec3 layerHotspot = texture(uPosTextures[i], uMousePos / uResolution).xyz;
-					if (length(layerHotspot) > 0.01)
-					{
-						dist = length(layerHotspot - pos);
-					}
+					float curv = calculateCurvature(hits[validHits].norm, i) * uCurvatureScale;
+					importance = max(radialFactor, curv);
 				}
-				float radialFactor = dist / uHotspotRadius;
+				// Normal-Distance-based
+				else if (uImportanceMode == 1)
+				{
+					float normalDist = abs(dot(focusLayerPosAtPixel - P, hits[validHits].norm));
+					importance = max(radialFactor, normalDist / s);
+				}
+				// View-Distance-based
+				else if (uImportanceMode == 2)
+				{
+					float viewDist = length(focusLayerPosAtPixel - P);
+					importance = max(radialFactor, viewDist / s);
+				}
 
-				alpha = clamp(max(radialFactor, scaledCurvature), 0.0, 1.0);
+				alpha = clamp(importance, 0.0, 1.0);
 			}
 			hits[validHits].alpha = alpha;
-
 			validHits++;
 		}
 	}

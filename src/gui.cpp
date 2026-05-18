@@ -52,6 +52,14 @@ void renderGUI(VisualizationParams &vizParams, std::vector<VolumeLayer> &activeL
 		ImGui::SliderFloat("hotspotRadius", &vizParams.hotspotRadius, 0.1f, 0.5f);
 		ImGui::SliderFloat("curvatureScale", &vizParams.curvatureScale, 0.1f, 10.0f);
 
+		const char *importanceModes[] = {"Curvature-based", "Normal-Distance-based",
+										 "View-Distance-based"};
+		if (ImGui::Combo("Importance Mode", &vizParams.importanceMode, importanceModes,
+						 IM_ARRAYSIZE(importanceModes)))
+		{
+			// vizParams.importanceMode = vizParams.importanceMode;
+		}
+
 		if (ImGui::CollapsingHeader("Active Layers", ImGuiTreeNodeFlags_DefaultOpen))
 		{
 			for (size_t i = 0; i < activeLayers.size(); i++)

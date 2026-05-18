@@ -65,8 +65,6 @@ int main()
 
 	initializeGUI(window);
 
-	// TODO: Implement ImGui tweaking
-	// activeLayers.push_back({0.2f, glm::vec3(0.5f, 0.0f, 0.5f), SKIN, CONTEXT_LAYER});
 	activeLayers.push_back({0.2f, glm::vec3(0.27f, 0.27f, 0.38f), SKIN, CONTEXT_LAYER});
 	activeLayers.push_back({0.35f, glm::vec3(0.86f, 0.7f, 0.7f), BONE, CONTEXT_LAYER});
 	activeLayers.push_back({0.85f, glm::vec3(0.0f, 1.0, 0.0f), DIFFUSE, FOCUS_LAYER});
@@ -215,6 +213,8 @@ int main()
 						vizParams.hotspotRadius);
 			glUniform1f(glGetUniformLocation(compositeProgram, "uCurvatureScale"),
 						vizParams.curvatureScale);
+			glUniform1i(glGetUniformLocation(compositeProgram, "uImportanceMode"),
+						vizParams.importanceMode);
 
 			for (size_t i = 0; i < activeLayers.size(); i++)
 			{
