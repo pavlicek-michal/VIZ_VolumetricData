@@ -204,6 +204,8 @@ int main()
 			glUseProgram(compositeProgram);
 
 			glUniform1i(glGetUniformLocation(compositeProgram, "uNumLayers"), activeLayers.size());
+			glUniform1f(glGetUniformLocation(compositeProgram, "uHotspotRadius"),
+						vizParams.hotspotRadius);
 
 			for (size_t i = 0; i < activeLayers.size(); i++)
 			{
@@ -283,7 +285,7 @@ int main()
 		}
 
 		// Render GUI
-		renderGUI(vizParams, ImGui::GetIO().Framerate, frameWidth, frameHeight);
+		renderGUI(vizParams, activeLayers, ImGui::GetIO().Framerate, frameWidth, frameHeight);
 
 		glfwSwapBuffers(window);
 		glfwPollEvents();

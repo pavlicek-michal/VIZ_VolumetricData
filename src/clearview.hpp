@@ -12,7 +12,7 @@
 enum LayerType
 {
 	FOCUS_LAYER = 0,
-	CONTEXT_LAYER
+	CONTEXT_LAYER = 1
 };
 
 enum ShaderType

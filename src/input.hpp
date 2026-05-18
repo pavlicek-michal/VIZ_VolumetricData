@@ -39,11 +39,17 @@ void key_callback(GLFWwindow *window, int key, int scancode, int action, int mod
 
 struct VisualizationParams
 {
+	VisualisationMode visualizationMode = DVR;
+
+	// Bruckner
 	float kt = 1.0f;
 	float ks = 0.5f;
+	// TODO: much better transform function must be created
 	float tfScale = 1.0f;
 	float tfBias = 0.0f;
-	VisualisationMode visualizationMode = DVR;
+
+	// CLEARVIEW
+	float hotspotRadius = 0.3f;
 };
 
 struct ImGuiIO;

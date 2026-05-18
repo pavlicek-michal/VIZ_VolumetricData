@@ -13,7 +13,8 @@ void initializeGUI(GLFWwindow *window)
 	ImGui_ImplOpenGL3_Init("#version 410");
 }
 
-void renderGUI(VisualizationParams &vizParams, float fps, int frameWidth, int frameHeight)
+void renderGUI(VisualizationParams &vizParams, std::vector<VolumeLayer> &activeLayers, float fps,
+			   int frameWidth, int frameHeight)
 {
 	ImGui_ImplOpenGL3_NewFrame();
 	ImGui_ImplGlfw_NewFrame();
@@ -32,14 +33,72 @@ void renderGUI(VisualizationParams &vizParams, float fps, int frameWidth, int fr
 	}
 
 	ImGui::Separator();
-	ImGui::Text("Bruckner Parameters");
-	ImGui::SliderFloat("Kt (transmittance)", &vizParams.kt, 0.0f, 3.0f);
-	ImGui::SliderFloat("Ks (shadow)", &vizParams.ks, 0.0f, 2.0f);
 
-	ImGui::Separator();
-	ImGui::Text("Transfer Function");
-	ImGui::SliderFloat("TF Scale", &vizParams.tfScale, 0.1f, 5.0f);
-	ImGui::SliderFloat("TF Bias", &vizParams.tfBias, -1.0f, 1.0f);
+	// Bruckner-specific parameters
+	if (vizParams.visualizationMode == BRUCKNER)
+	{
+		ImGui::Text("Bruckner Parameters");
+		ImGui::SliderFloat("Kt (transmittance)", &vizParams.kt, 0.0f, 3.0f);
+		ImGui::SliderFloat("Ks (shadow)", &vizParams.ks, 0.0f, 2.0f);
+		ImGui::Separator();
+	}
+
+	// ClearView-specific parameters
+	if (vizParams.visualizationMode == CLEARVIEW)
+	{
+		ImGui::Text("ClearView Parameters");
+		ImGui::Separator();
+
+		ImGui::SliderFloat("hotspotRadius", &vizParams.hotspotRadius, 0.1f, 0.5f);
+
+		if (ImGui::CollapsingHeader("Active Layers", ImGuiTreeNodeFlags_DefaultOpen))
+		{
+			for (size_t i = 0; i < activeLayers.size(); i++)
+			{
+				ImGui::PushID(i);
+
+				std::string label = "Layer " + std::to_string(i);
+				if (ImGui::TreeNode(label.c_str()))
+				{
+					ImGui::SliderFloat("IsoValue", &activeLayers[i].isoValue, 0.0f, 1.0f);
+
+					ImGui::ColorEdit3("Color", &activeLayers[i].color.r);
+
+					const char *shaderNames[] = {"DIFFUSE", "COOL_TO_WARM", "SKIN", "BONE"};
+					int currentShader = (int)activeLayers[i].shaderType;
+					if (ImGui::Combo("Shader Type", &currentShader, shaderNames,
+									 IM_ARRAYSIZE(shaderNames)))
+					{
+						activeLayers[i].shaderType = (ShaderType)currentShader;
+					}
+
+					// 4. Layer Type Combo
+					const char *layerTypeNames[] = {"FOCUS_LAYER", "CONTEXT_LAYER"};
+					int currentLayerType = (int)activeLayers[i].layerType;
+					if (ImGui::Combo("Layer Type", &currentLayerType, layerTypeNames,
+									 IM_ARRAYSIZE(layerTypeNames)))
+					{
+						activeLayers[i].layerType = (LayerType)currentLayerType;
+					}
+
+					ImGui::TreePop();
+				}
+				ImGui::PopID();
+				ImGui::Separator();
+			}
+
+			// Optional: Button to add a new default layer
+			if (ImGui::Button("Add Layer"))
+			{
+				activeLayers.push_back({0.5f, glm::vec3(1.0f), DIFFUSE, CONTEXT_LAYER});
+			}
+
+			if (ImGui::Button("Remove Last Layer") && !activeLayers.empty())
+			{
+				activeLayers.pop_back();
+			}
+		}
+	}
 
 	ImGui::Separator();
 	if (ImGui::CollapsingHeader("Debug Info"))

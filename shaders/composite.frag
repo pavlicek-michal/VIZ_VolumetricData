@@ -22,23 +22,7 @@ uniform vec2 uMousePos;
 uniform vec2 uResolution;
 uniform vec3 uCameraPos;
 
-float hotspotRadius = 0.3;
-
-vec3 phong(vec3 normal, vec3 lightDir, vec3 viewDir)
-{
-	vec3 ambient = vec3(0.1);
-
-	// Diffuse
-	float diff = max(dot(normal, lightDir), 0.0);
-	vec3 diffuse = diff * vec3(1.0);
-
-	// Specular
-	vec3 reflectDir = reflect(-lightDir, normal);
-	float spec = pow(max(dot(viewDir, reflectDir), 0.0), 7.0);
-	vec3 specular = spec * vec3(1.0);
-
-	return ambient + diffuse; // + specular;
-}
+uniform float uHotspotRadius = 0.3;
 
 struct HitData
 {
@@ -174,7 +158,7 @@ void main()
 						dist = length(layerHotspot - pos);
 					}
 				}
-				float radialFactor = dist / hotspotRadius;
+				float radialFactor = dist / uHotspotRadius;
 
 				alpha = clamp(max(radialFactor, scaledCurvature), 0.0, 1.0);
 			}
