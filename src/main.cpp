@@ -25,6 +25,8 @@
 #include "data.hpp"
 #include "input.hpp"
 
+extern MousePositon clickedMousePosition;
+
 const unsigned int SCR_WIDTH = 800;
 const unsigned int SCR_HEIGHT = 600;
 
@@ -391,26 +393,6 @@ int main()
 				glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
 			}
 
-			// saving the position of clearview focus
-			if (captureNewHit)
-			{
-				glBindFramebuffer(GL_FRAMEBUFFER, clearViewFBO);
-				glReadBuffer(GL_COLOR_ATTACHMENT0);
-
-				float pixel[4];
-				glReadPixels((int)fboMouseX, (int)fboMouseY, 1, 1, GL_RGBA, GL_FLOAT, pixel);
-
-				lockedHitPos = glm::vec3(pixel[0], pixel[1], pixel[2]);
-
-				currentMousePosition.x = -1.0;
-				currentMousePosition.y = -1.0;
-
-				captureNewHit = false;
-
-				std::cout << "Locked 3D Hit: " << lockedHitPos.x << ", " << lockedHitPos.y << ", "
-						  << lockedHitPos.z << std::endl;
-			}
-
 			// PASS 2: Composite
 			glBindFramebuffer(GL_FRAMEBUFFER, 0);
 			glViewport(0, 0, frameWidth, frameHeight);
@@ -455,10 +437,11 @@ int main()
 						(float)frameHeight);
 
 			// mouse
-			glUniform2f(glGetUniformLocation(compositeProgram, "uMousePos"),
-						(float)currentMousePosition.x, (float)currentMousePosition.y);
-			glUniform3f(glGetUniformLocation(compositeProgram, "uSavedHit"), lockedHitPos.x,
-						lockedHitPos.y, lockedHitPos.z);
+			glm::vec2 hotspotPos = (clickedMousePosition.x >= 0.0 && clickedMousePosition.y >= 0.0)
+									   ? glm::vec2(clickedMousePosition.x, clickedMousePosition.y)
+									   : glm::vec2(currentMousePosition.x, currentMousePosition.y);
+			glUniform2f(glGetUniformLocation(compositeProgram, "uMousePos"), hotspotPos.x,
+						hotspotPos.y);
 
 			glm::vec3 cameraPos = glm::vec3(0.0f, 0.0f, 2.0f);
 			glm::vec3 objectCameraPos = glm::vec3(glm::inverse(model) * glm::vec4(cameraPos, 1.0f));

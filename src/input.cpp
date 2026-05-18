@@ -3,10 +3,9 @@
 
 VisualisationMode currentVisualisationMode = DVR;
 MousePositon currentMousePosition = {0.0, 0.0};
+MousePositon clickedMousePosition = {-1.0, -1.0};
 
 bool clearviewMoveFocus = true;
-glm::vec3 lockedHitPos = glm::vec3(0.0f);
-bool captureNewHit = false;
 
 static void switch_visualization_mode(int key, VisualisationMode &mode)
 {
@@ -45,9 +44,14 @@ void mouse_button_callback(GLFWwindow *window, int button, int action, int mods)
 {
 	if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
 	{
-		clearviewMoveFocus = !clearviewMoveFocus;
-		if (!clearviewMoveFocus)
-			captureNewHit = true;
+		if (clickedMousePosition.x >= 0.0 && clickedMousePosition.y >= 0.0)
+		{
+			clickedMousePosition = {-1.0, -1.0};
+		}
+		else
+		{
+			clickedMousePosition = currentMousePosition;
+		}
 		print(LogStatus::INFO, LogSystem::IO, "Mouse Interaction", "Left button pressed");
 	}
 }
@@ -72,13 +76,18 @@ void processVisualizationInput(GLFWwindow *window, ImGuiIO &imguiIO, Visualizati
 
 	static bool lastMouseButtonState = false;
 	if (!imguiIO.WantCaptureMouse &&
-		glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
+		glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS)
 	{
 		if (!lastMouseButtonState)
 		{
-			clearviewMoveFocus = !clearviewMoveFocus;
-			if (!clearviewMoveFocus)
-				captureNewHit = true;
+			if (clickedMousePosition.x >= 0.0 && clickedMousePosition.y >= 0.0)
+			{
+				clickedMousePosition = {-1.0, -1.0};
+			}
+			else
+			{
+				clickedMousePosition = currentMousePosition;
+			}
 			print(LogStatus::INFO, LogSystem::IO, "Mouse Interaction", "Left button pressed");
 			lastMouseButtonState = true;
 		}
