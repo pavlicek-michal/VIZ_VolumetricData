@@ -25,8 +25,6 @@
 #include "input.hpp"
 #include "shader.hpp"
 
-#include <glm/gtc/constants.hpp> // pi/2
-
 extern MousePositon clickedMousePosition;
 
 const unsigned int SCR_WIDTH = 800;
