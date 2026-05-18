@@ -50,6 +50,7 @@ void renderGUI(VisualizationParams &vizParams, std::vector<VolumeLayer> &activeL
 		ImGui::Separator();
 
 		ImGui::SliderFloat("hotspotRadius", &vizParams.hotspotRadius, 0.1f, 0.5f);
+		ImGui::SliderFloat("curvatureScale", &vizParams.curvatureScale, 0.1f, 10.0f);
 
 		if (ImGui::CollapsingHeader("Active Layers", ImGuiTreeNodeFlags_DefaultOpen))
 		{
@@ -62,7 +63,10 @@ void renderGUI(VisualizationParams &vizParams, std::vector<VolumeLayer> &activeL
 				{
 					ImGui::SliderFloat("IsoValue", &activeLayers[i].isoValue, 0.0f, 1.0f);
 
-					ImGui::ColorEdit3("Color", &activeLayers[i].color.r);
+					if (activeLayers[i].shaderType == ShaderType::DIFFUSE)
+					{
+						ImGui::ColorEdit3("Color", &activeLayers[i].color.r);
+					}
 
 					const char *shaderNames[] = {"DIFFUSE", "COOL_TO_WARM", "SKIN", "BONE"};
 					int currentShader = (int)activeLayers[i].shaderType;
@@ -88,12 +92,13 @@ void renderGUI(VisualizationParams &vizParams, std::vector<VolumeLayer> &activeL
 			}
 
 			// Optional: Button to add a new default layer
-			if (ImGui::Button("Add Layer"))
+			if (activeLayers.size() < 5 && ImGui::Button("Add Layer"))
 			{
 				activeLayers.push_back({0.5f, glm::vec3(1.0f), DIFFUSE, CONTEXT_LAYER});
 			}
 
-			if (ImGui::Button("Remove Last Layer") && !activeLayers.empty())
+			if (activeLayers.size() > 0 && ImGui::Button("Remove Last Layer") &&
+				!activeLayers.empty())
 			{
 				activeLayers.pop_back();
 			}

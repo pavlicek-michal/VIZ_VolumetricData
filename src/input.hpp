@@ -50,6 +50,7 @@ struct VisualizationParams
 
 	// CLEARVIEW
 	float hotspotRadius = 0.3f;
+	float curvatureScale = 2.0f;
 };
 
 struct ImGuiIO;

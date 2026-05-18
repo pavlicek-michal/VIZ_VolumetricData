@@ -204,8 +204,11 @@ int main()
 			glUseProgram(compositeProgram);
 
 			glUniform1i(glGetUniformLocation(compositeProgram, "uNumLayers"), activeLayers.size());
+
 			glUniform1f(glGetUniformLocation(compositeProgram, "uHotspotRadius"),
 						vizParams.hotspotRadius);
+			glUniform1f(glGetUniformLocation(compositeProgram, "uCurvatureScale"),
+						vizParams.curvatureScale);
 
 			for (size_t i = 0; i < activeLayers.size(); i++)
 			{

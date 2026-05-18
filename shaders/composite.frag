@@ -23,6 +23,7 @@ uniform vec2 uResolution;
 uniform vec3 uCameraPos;
 
 uniform float uHotspotRadius = 0.3;
+uniform float uCurvatureScale = 1.0;
 
 struct HitData
 {
@@ -146,8 +147,7 @@ void main()
 
 				float curvature = length(norm - normalLeft) + length(norm - normalRight) +
 								  length(norm - normalUp) + length(norm - normalDown);
-				float curvatureScale = 1.0;
-				float scaledCurvature = min(curvature * curvatureScale, 0.7);
+				float scaledCurvature = min(curvature * uCurvatureScale, 0.7);
 
 				float dist = 999.0;
 				if (uMousePos.x >= 0.0 && uMousePos.y >= 0.0)
