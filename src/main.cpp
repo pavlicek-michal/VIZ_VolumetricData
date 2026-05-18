@@ -3,10 +3,10 @@
 #if defined(__APPLE__)
 #include <OpenGL/gl3.h>
 #else
-#include <GL/glew.h> // Načte moderní OpenGL funkce na Windows
+#include <GL/glew.h> // load functions for Windows
 #endif
 
-#include <GLFW/glfw3.h> // Musí být až po GLEW
+#include <GLFW/glfw3.h>
 #include <format>
 #include <fstream>
 #include <glm/glm.hpp>
@@ -24,6 +24,8 @@
 #include "gui.hpp"
 #include "input.hpp"
 #include "shader.hpp"
+
+#include <glm/gtc/constants.hpp> // pi/2
 
 extern MousePositon clickedMousePosition;
 
@@ -91,6 +93,11 @@ int main()
 	GLuint compositeProgram = shaderPrograms.composite;
 	GLuint clearViewProgram = shaderPrograms.clearView;
 
+	glfwSetKeyCallback(window, key_callback);
+	glfwSetMouseButtonCallback(window, mouse_button_callback);
+	glfwSetCursorPosCallback(window, cursor_position_callback);
+	glfwSetScrollCallback(window, scroll_callback);
+
 	// rendering loop
 	while (!glfwWindowShouldClose(window))
 	{
@@ -145,16 +152,20 @@ int main()
 		glUseProgram(shaderProgram);
 
 		// MATH
-		glm::vec3 cameraPos = glm::vec3(0.0f, 0.0f, 2.0f);
+		// model is now in place
+		glm::mat4 model = glm::mat4(1.0f);
+		// rotate by 90 deg
+		model = glm::rotate(model, glm::radians(90.0f), glm::vec3(1.0f, 0.0f, 0.0f));
+
+		// calculate camera from Yaw, Pitch, Distance
+		glm::vec3 cameraPos;
+		cameraPos.x = cameraTarget.x + cameraDistance * cos(cameraPitch) * sin(cameraYaw);
+		cameraPos.y = cameraTarget.y + cameraDistance * sin(cameraPitch);
+		cameraPos.z = cameraTarget.z + cameraDistance * cos(cameraPitch) * cos(cameraYaw);
+
 		glm::vec3 lightDirWorld = vizParams.lightDirWorld;
 
-		glm::mat4 model = glm::mat4(1.0f);
-		// float timeRotation = vizParams.timeRotation;
-		float timeRotation = (float)glfwGetTime() * 0.5f;
-		model = glm::rotate(model, timeRotation, glm::vec3(0.0f, 1.0f, 0.0f));
-		model = glm::rotate(model, glm::radians(90.0f), glm::vec3(1.0f, 0.0f, 0.0f));
-		glm::mat4 view =
-			glm::lookAt(cameraPos, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+		glm::mat4 view = glm::lookAt(cameraPos, cameraTarget, glm::vec3(0.0f, 1.0f, 0.0f));
 		glm::mat4 projection = glm::perspective(
 			glm::radians(45.0f), (float)frameWidth / (float)frameHeight, 0.1f, 100.0f);
 		glm::mat4 mvp = projection * view * model;
@@ -162,6 +173,20 @@ int main()
 		glm::vec3 objectCameraPos = glm::vec3(glm::inverse(model) * glm::vec4(cameraPos, 1.0f));
 		glm::vec3 objectLightDir =
 			glm::normalize(glm::vec3(glm::inverse(model) * glm::vec4(lightDirWorld, 0.0f)));
+
+		// float timeRotation = vizParams.timeRotation;
+		// float timeRotation = (float)glfwGetTime() * 0.5f;
+		// model = glm::rotate(model, timeRotation, glm::vec3(0.0f, 1.0f, 0.0f));
+		// model = glm::rotate(model, glm::radians(90.0f), glm::vec3(1.0f, 0.0f, 0.0f));
+		// glm::mat4 view =
+		// 	glm::lookAt(cameraPos, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+		// glm::mat4 projection = glm::perspective(
+		// 	glm::radians(45.0f), (float)frameWidth / (float)frameHeight, 0.1f, 100.0f);
+		// glm::mat4 mvp = projection * view * model;
+
+		// glm::vec3 objectCameraPos = glm::vec3(glm::inverse(model) * glm::vec4(cameraPos, 1.0f));
+		// glm::vec3 objectLightDir =
+		// 	glm::normalize(glm::vec3(glm::inverse(model) * glm::vec4(lightDirWorld, 0.0f)));
 
 		int mvpLoc = glGetUniformLocation(shaderProgram, "uMVP");
 		int cameraPosLoc = glGetUniformLocation(shaderProgram, "uCameraPos");

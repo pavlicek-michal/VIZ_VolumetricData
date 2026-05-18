@@ -8,6 +8,15 @@
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
 
+// camera state
+extern glm::vec3 cameraTarget;
+extern float cameraDistance;
+extern float cameraYaw;
+extern float cameraPitch;
+
+void cursor_position_callback(GLFWwindow *window, double xpos, double ypos);
+void scroll_callback(GLFWwindow *window, double xoffset, double yoffset);
+
 #include "common.hpp"
 
 struct MousePositon
