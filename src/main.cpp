@@ -20,8 +20,10 @@
 
 #include "clearview.hpp"
 #include "data.hpp"
+#include "graphics.hpp"
 #include "gui.hpp"
 #include "input.hpp"
+#include "shader.hpp"
 
 extern MousePositon clickedMousePosition;
 
@@ -29,51 +31,6 @@ const unsigned int SCR_WIDTH = 800;
 const unsigned int SCR_HEIGHT = 600;
 
 VisualizationParams vizParams;
-
-GLuint compileSingleShader(GLenum type, const std::string &source)
-{
-	GLuint id = glCreateShader(type);
-	const char *src = source.c_str();
-	glShaderSource(id, 1, &src, nullptr);
-	glCompileShader(id);
-
-	int result;
-	glGetShaderiv(id, GL_COMPILE_STATUS, &result);
-	if (result == GL_FALSE)
-	{
-		int length;
-		glGetShaderiv(id, GL_INFO_LOG_LENGTH, &length);
-		std::vector<char> message(length);
-		glGetShaderInfoLog(id, length, &length, &message[0]);
-
-		print(LogStatus::ERROR, LogSystem::SHADER, "Shader compilation failed",
-			  std::string(message.begin(), message.end()));
-
-		glDeleteShader(id);
-		return 0;
-	}
-
-	return id;
-}
-
-GLuint createShaderProgram(const std::string &vertexShaderSource,
-						   const std::string &fragmentShaderSource)
-{
-	GLuint program = glCreateProgram();
-
-	GLuint vs = compileSingleShader(GL_VERTEX_SHADER, vertexShaderSource);
-	GLuint fs = compileSingleShader(GL_FRAGMENT_SHADER, fragmentShaderSource);
-
-	glAttachShader(program, vs);
-	glAttachShader(program, fs);
-	glLinkProgram(program);
-	glValidateProgram(program);
-
-	glDeleteShader(vs);
-	glDeleteShader(fs);
-
-	return program;
-}
 
 int main()
 {
@@ -121,164 +78,17 @@ int main()
 	print(LogStatus::SUCCESS, LogSystem::IO, "Finished loading .png CT data",
 		  std::format("total_slices: {}", NUM_SLICES));
 
-	// 3D TEXTURE CREATION
-	GLuint volumeTexture;
-	glGenTextures(1, &volumeTexture);
-	glBindTexture(GL_TEXTURE_3D, volumeTexture);
-
-	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-
-	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-	glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
-
-	glTexImage3D(GL_TEXTURE_3D, 0, GL_R16, SLICE_IMAGE_WIDTH, SLICE_IMAGE_HEIGHT, NUM_SLICES, 0,
-				 GL_RED, GL_UNSIGNED_SHORT, volume->buffer);
-
-	// SQUARE
-	float quadVertices[] = {-1.0f, 1.0f,  0.0f, 1.0f, -1.0f, -1.0f, 0.0f, 0.0f,
-							1.0f,  -1.0f, 1.0f, 0.0f, -1.0f, 1.0f,	0.0f, 1.0f,
-							1.0f,  -1.0f, 1.0f, 0.0f, 1.0f,	 1.0f,	1.0f, 1.0f};
-	unsigned int quadVAO, quadVBO;
-	glGenVertexArrays(1, &quadVAO);
-	glGenBuffers(1, &quadVBO);
-	glBindVertexArray(quadVAO);
-	glBindBuffer(GL_ARRAY_BUFFER, quadVBO);
-	glBufferData(GL_ARRAY_BUFFER, sizeof(quadVertices), &quadVertices, GL_STATIC_DRAW);
-	glEnableVertexAttribArray(0);
-	glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void *)0);
-	glEnableVertexAttribArray(1);
-	glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void *)(2 * sizeof(float)));
-
-	// BOUNDING BOX
-	float vertices[] = {
-		// Position (x, y, z) Color (r, g, b)
-		-0.5f, -0.5f, -0.44f, 0.0f, 0.0f, 0.0f, // 0: front-bottom-left
-		0.5f,  -0.5f, -0.44f, 1.0f, 0.0f, 0.0f, // 1: front-bottom-right
-		0.5f,  0.5f,  -0.44f, 1.0f, 1.0f, 0.0f, // 2: front-top-right
-		-0.5f, 0.5f,  -0.44f, 0.0f, 1.0f, 0.0f, // 3: front-top-left
-		-0.5f, -0.5f, 0.44f,  0.0f, 0.0f, 1.0f, // 4: back-bottom-left
-		0.5f,  -0.5f, 0.44f,  1.0f, 0.0f, 1.0f, // 5: back-bottom-right
-		0.5f,  0.5f,  0.44f,  1.0f, 1.0f, 1.0f, // 6: back-top-right
-		-0.5f, 0.5f,  0.44f,  0.0f, 1.0f, 1.0f	// 7: back-top-left
-	};
-
-	unsigned int indices[] = {
-		0, 1, 2, 2, 3, 0, // Front face
-		4, 5, 6, 6, 7, 4, // Back face
-		4, 0, 3, 3, 7, 4, // Left face
-		1, 5, 6, 6, 2, 1, // Right face
-		3, 2, 6, 6, 7, 3, // Top face
-		4, 5, 1, 1, 0, 4  // Bottom face
-	};
-
-	unsigned int VAO, VBO, EBO;
-	glGenVertexArrays(1, &VAO);
-	glGenBuffers(1, &VBO);
-	glGenBuffers(1, &EBO);
-
-	glBindVertexArray(VAO);
-
-	glBindBuffer(GL_ARRAY_BUFFER, VBO);
-	glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
-
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-	glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
-
-	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void *)0);
-	glEnableVertexAttribArray(0);
-
-	glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void *)(3 * sizeof(float)));
-	glEnableVertexAttribArray(1);
+	// Create all GPU resources
+	GraphicsResources gfx =
+		createGraphicsResources(volume.get(), activeLayers.size(), SCR_WIDTH, SCR_HEIGHT);
 
 	// SHADERS
-	std::string vertSourceStr = loadShaderSource("shaders/shader.vert");
-	std::string fragSourceStr = loadShaderSource("shaders/shader.frag");
-
-	std::string dvrCode = "#version 410 core\n#define MODE_DVR\n" + fragSourceStr;
-	std::string brucknerCode = "#version 410 core\n#define MODE_BRUCKNER\n" + fragSourceStr;
-	std::string pintoCode = "#version 410 core\n#define MODE_PINTO\n" + fragSourceStr;
-
-	GLuint dvrProgram = createShaderProgram(vertSourceStr, dvrCode);
-	GLuint brucknerProgram = createShaderProgram(vertSourceStr, brucknerCode);
-	GLuint pintoProgram = createShaderProgram(vertSourceStr, pintoCode);
-
-	std::string compVert = loadShaderSource("shaders/composite.vert");
-	std::string compFrag = loadShaderSource("shaders/composite.frag");
-	GLuint compositeProgram = createShaderProgram(compVert, compFrag);
-
-	std::string clearviewFrag = loadShaderSource("shaders/clearview.frag");
-	GLuint clearViewProgram = createShaderProgram(vertSourceStr, clearviewFrag);
-
-	glBindVertexArray(0);
-
-	//////
-	GLuint tfTexture;
-	glGenTextures(1, &tfTexture);
-	glBindTexture(GL_TEXTURE_1D, tfTexture);
-
-	// Simple TF data: 256 points, each RGBA
-	float tfData[256 * 4];
-	for (int i = 0; i < 256; ++i)
-	{
-		float t = i / 255.0f;
-		tfData[i * 4 + 0] = t;							  // R
-		tfData[i * 4 + 1] = t * 0.5f;					  // G
-		tfData[i * 4 + 2] = 1.0f - t;					  // B
-		tfData[i * 4 + 3] = (t > 0.1f) ? t * 0.5f : 0.0f; // Alpha
-	}
-
-	glTexImage1D(GL_TEXTURE_1D, 0, GL_RGBA, 256, 0, GL_RGBA, GL_FLOAT, tfData);
-	glTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-	glTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-	glTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-	//////
-
-	// textures for clearview
-	std::vector<GLuint> clearviewPositionTextures(activeLayers.size());
-	std::vector<GLuint> clearviewNormalTextures(activeLayers.size());
-
-	for (int i = 0; i < activeLayers.size(); i++)
-	{
-		glGenTextures(1, &clearviewPositionTextures[i]);
-		glBindTexture(GL_TEXTURE_2D, clearviewPositionTextures[i]);
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT,
-					 NULL);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-
-		glGenTextures(1, &clearviewNormalTextures[i]);
-		glBindTexture(GL_TEXTURE_2D, clearviewNormalTextures[i]);
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT,
-					 NULL);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-	}
-
-	// fbos for clearview
-	GLuint clearViewFBO;
-	glGenFramebuffers(1, &clearViewFBO);
-	glBindFramebuffer(GL_FRAMEBUFFER, clearViewFBO);
-
-	// Create depth renderbuffer
-	GLuint depthRBO;
-	glGenRenderbuffers(1, &depthRBO);
-	glBindRenderbuffer(GL_RENDERBUFFER, depthRBO);
-	glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, SCR_WIDTH, SCR_HEIGHT);
-	glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthRBO);
-
-	// Attach first layer textures for validation
-	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
-						   clearviewPositionTextures[0], 0);
-	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D,
-						   clearviewNormalTextures[0], 0);
-
-	// Multi render target
-	GLuint attachments[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
-	glDrawBuffers(2, attachments);
-	if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
-		std::cout << "ERROR::FRAMEBUFFER:: Framebuffer is not complete!" << std::endl;
+	ShaderPrograms shaderPrograms = createShaderPrograms();
+	GLuint dvrProgram = shaderPrograms.dvr;
+	GLuint brucknerProgram = shaderPrograms.bruckner;
+	GLuint pintoProgram = shaderPrograms.pinto;
+	GLuint compositeProgram = shaderPrograms.composite;
+	GLuint clearViewProgram = shaderPrograms.clearView;
 
 	// rendering loop
 	while (!glfwWindowShouldClose(window))
@@ -360,22 +170,22 @@ int main()
 
 		if (vizParams.visualizationMode == CLEARVIEW)
 		{
-			glBindFramebuffer(GL_FRAMEBUFFER, clearViewFBO);
+			glBindFramebuffer(GL_FRAMEBUFFER, gfx.clearViewFBO);
 			glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
 			glEnable(GL_DEPTH_TEST);
 
 			glActiveTexture(GL_TEXTURE0);
-			glBindTexture(GL_TEXTURE_3D, volumeTexture);
+			glBindTexture(GL_TEXTURE_3D, gfx.volumeTexture);
 			glUniform1i(glGetUniformLocation(clearViewProgram, "uVolumeData"), 0);
 
-			glBindVertexArray(VAO);
+			glBindVertexArray(gfx.boundingBoxVAO);
 
 			for (size_t i = 0; i < activeLayers.size(); i++)
 			{
 				glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
-									   clearviewPositionTextures[i], 0);
+									   gfx.clearViewPositionTextures[i], 0);
 				glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D,
-									   clearviewNormalTextures[i], 0);
+									   gfx.clearViewNormalTextures[i], 0);
 
 				glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -398,12 +208,12 @@ int main()
 			for (size_t i = 0; i < activeLayers.size(); i++)
 			{
 				glActiveTexture(GL_TEXTURE0 + (i * 2));
-				glBindTexture(GL_TEXTURE_2D, clearviewPositionTextures[i]);
+				glBindTexture(GL_TEXTURE_2D, gfx.clearViewPositionTextures[i]);
 				std::string posName = "uPosTextures[" + std::to_string(i) + "]";
 				glUniform1i(glGetUniformLocation(compositeProgram, posName.c_str()), (i * 2));
 
 				glActiveTexture(GL_TEXTURE0 + (i * 2) + 1);
-				glBindTexture(GL_TEXTURE_2D, clearviewNormalTextures[i]);
+				glBindTexture(GL_TEXTURE_2D, gfx.clearViewNormalTextures[i]);
 				std::string normName = "uNormTextures[" + std::to_string(i) + "]";
 				glUniform1i(glGetUniformLocation(compositeProgram, normName.c_str()), (i * 2) + 1);
 
@@ -440,7 +250,7 @@ int main()
 			glUniform3f(glGetUniformLocation(compositeProgram, "uCameraPos"), objectCameraPos.x,
 						objectCameraPos.y, objectCameraPos.z);
 
-			glBindVertexArray(quadVAO);
+			glBindVertexArray(gfx.quadVAO);
 			glDrawArrays(GL_TRIANGLES, 0, 6);
 		}
 		else
@@ -457,18 +267,18 @@ int main()
 			glUniform1f(glGetUniformLocation(shaderProgram, "uKs"), vizParams.ks);
 
 			glActiveTexture(GL_TEXTURE1);
-			glBindTexture(GL_TEXTURE_1D, tfTexture);
+			glBindTexture(GL_TEXTURE_1D, gfx.transferFunctionTexture);
 			glUniform1i(glGetUniformLocation(shaderProgram, "uTransferFunction"), 1);
 
 			/////////
 
 			// load the texture into the shader
 			glActiveTexture(GL_TEXTURE0);
-			glBindTexture(GL_TEXTURE_3D, volumeTexture);
+			glBindTexture(GL_TEXTURE_3D, gfx.volumeTexture);
 			int volumeTexLoc = glGetUniformLocation(shaderProgram, "uVolumeData");
 			glUniform1i(volumeTexLoc, 0);
 
-			glBindVertexArray(VAO);
+			glBindVertexArray(gfx.boundingBoxVAO);
 			glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
 		}
 

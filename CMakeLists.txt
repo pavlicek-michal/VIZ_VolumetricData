@@ -30,6 +30,10 @@ add_executable(viz_app src/main.cpp external/stb_image.h
     src/clearview.hpp
     src/gui.cpp
     src/gui.hpp
+    src/shader.cpp
+    src/shader.hpp
+    src/graphics.cpp
+    src/graphics.hpp
     ${IMGUI_SOURCES}
 )
 
