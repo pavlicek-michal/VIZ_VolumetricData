@@ -115,13 +115,9 @@ int main()
 	ImGui_ImplOpenGL3_Init("#version 410");
 
 	// TODO: Implement ImGui tweaking
-	VolumeLayer skinLayer = {0.2f, glm::vec3(0.83f, 0.83f, 1.0f), SKIN, CONTEXT_LAYER};
-	VolumeLayer boneLayer = {0.35f, glm::vec3(0.86f, 0.7f, 0.7f), BONE, CONTEXT_LAYER};
-	VolumeLayer enamelLayer = {0.85f, glm::vec3(0.0f, 1.0, 0.0f), DIFFUSE, FOCUS_LAYER};
-
-	activeLayers.push_back(skinLayer);
-	activeLayers.push_back(boneLayer);
-	activeLayers.push_back(enamelLayer);
+	activeLayers.push_back({0.2f, glm::vec3(0.5f, 0.0f, 0.5f), SKIN, CONTEXT_LAYER});
+	activeLayers.push_back({0.35f, glm::vec3(0.86f, 0.7f, 0.7f), BONE, CONTEXT_LAYER});
+	activeLayers.push_back({0.85f, glm::vec3(0.0f, 1.0, 0.0f), DIFFUSE, FOCUS_LAYER});
 
 	// LOADING CT DATA
 	print(LogStatus::INFO, LogSystem::IO, "Loading .png CT data...", "");

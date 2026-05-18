@@ -20,10 +20,8 @@ uniform int uNumLayers;
 
 uniform vec2 uMousePos;
 uniform vec2 uResolution;
-uniform vec3 uSavedHit;
 uniform vec3 uCameraPos;
 
-vec3 hotspotPos = vec3(0.221191, 0.197144, 0.498535); // focus point C TODO: remove
 float hotspotRadius = 0.3;
 
 vec3 phong(vec3 normal, vec3 lightDir, vec3 viewDir)
@@ -50,11 +48,31 @@ struct HitData
 	vec3 color;
 	int shaderType;
 	int layerType;
+	float alpha;
 };
+
+vec3 boneLUT(float index)
+{
+	return mix(vec3(0.99f), vec3(0.12f), index);
+}
+
+vec3 skinLUT(float index)
+{
+	return mix(vec3(0.53f, 0.47f, 0.45f), vec3(0.95f, 0.88f, 0.82f), index);
+}
+
+vec3 coolToWarmLUT(float index)
+{
+	return mix(vec3(0.36, 0.35, 0.65), vec3(0.59, 0.52, 0.36), index);
+}
 
 vec3 applyShader(HitData hitData)
 {
-	vec3 lightDir = normalize(hitData.pos - uCameraPos);
+	vec3 lightDir = normalize(uCameraPos - hitData.pos);
+
+	vec3 N = hitData.norm;
+	vec3 V = normalize(uCameraPos - hitData.pos);
+	vec3 L = V;
 
 	if (hitData.shaderType == 0) // Diffuse
 	{
@@ -68,39 +86,48 @@ vec3 applyShader(HitData hitData)
 	}
 	else if (hitData.shaderType == 1) // COOL TO WARM
 	{
-		vec3 viewDir = normalize(uCameraPos - hitData.pos);
-		return phong(hitData.norm, lightDir, viewDir) * hitData.color;
+		return coolToWarmLUT(clamp(0.5 * dot(L, N) + 0.5, 0.0, 1.0));
 	}
 	else if (hitData.shaderType == 2) // SKIN
 	{
-		vec3 viewDir = normalize(uCameraPos - hitData.pos);
-		return phong(hitData.norm, lightDir, viewDir) * hitData.color;
+		float NdotV = clamp(dot(N, V), 0.0, 1.0);
+
+		float A_skin = 0.5 * dot(L, N) + 0.45;
+		float B_skin = 0.6 - 0.4 * dot(L, V);
+
+		vec3 R = reflect(-V, N);
+		float B_star_skin = pow(clamp(dot(R, L), 0.0, 1.0), 4.0);
+
+		float C_skin = 0.5 * B_skin * B_star_skin + 0.5;
+		float D_skin = 0.9 * pow(clamp(1.0 - NdotV, 0.0, 1.0), 3.0);
+
+		vec3 colorDiff = skinLUT(clamp(A_skin, 0.0, 1.0));
+		vec3 colorSide = (1.0 - NdotV) * skinLUT(clamp(C_skin, 0.0, 1.0));
+		vec3 colorHi = skinLUT(clamp(D_skin, 0.0, 1.0));
+
+		if (A_skin <= 0.5)
+		{
+			float shiftFactor = (0.5 - A_skin) * 2.0;
+			colorDiff = mix(colorDiff, vec3(1.0, 0.2, 0.1) * colorDiff, shiftFactor);
+		}
+
+		vec3 finalSkin = 0.8 * colorDiff + 0.25 * colorSide + 0.15 * colorHi + 0.1 * B_star_skin;
+
+		return clamp(finalSkin, 0.0, 1.0);
 	}
 	else if (hitData.shaderType == 3) // BONE
 	{
-		return hitData.color;
+		float A_bone = 0.5 * dot(L, N) + 0.5;
+		float B_bone = 0.7 - 0.3 * dot(L, V);
+		float C_bone = B_bone * (0.5 - 0.5 * dot(V, N));
+
+		float lookupIndex = clamp(0.6 * A_bone + 0.5 * C_bone, 0.0, 1.0);
+		vec3 lutColor = boneLUT(lookupIndex);
+
+		return lutColor;
 	}
 
 	return hitData.color;
-}
-
-float getAlpha(HitData hitData)
-{
-	vec3 normalLeft = texture(uNormTextures[0], TexCoords + vec2(-1.0 / uResolution.x, 0)).xyz;
-	vec3 normalRight = texture(uNormTextures[0], TexCoords + vec2(1.0 / uResolution.x, 0)).xyz;
-	vec3 normalUp = texture(uNormTextures[0], TexCoords + vec2(0, -1.0 / uResolution.y)).xyz;
-	vec3 normalDown = texture(uNormTextures[0], TexCoords + vec2(0, 1.0 / uResolution.y)).xyz;
-
-	float curvature = length(hitData.norm - normalLeft) + length(hitData.norm - normalRight) +
-					  length(hitData.norm - normalUp) + length(hitData.norm - normalDown);
-
-	float curvatureScale = 1.0;
-	float scaledCurvature = min(curvature * curvatureScale, 0.7);
-
-	float dist = length(hotspotPos - hitData.pos);
-	float radialFactor = dist / hotspotRadius;
-
-	return clamp(max(radialFactor, scaledCurvature), 0.0, 1.0);
 }
 
 void main()
@@ -115,10 +142,44 @@ void main()
 		{
 			hits[validHits].pos = pos;
 			hits[validHits].depth = length(pos - uCameraPos);
-			hits[validHits].norm = texture(uNormTextures[i], TexCoords).xyz;
+			vec3 norm = texture(uNormTextures[i], TexCoords).xyz;
+			hits[validHits].norm = norm;
 			hits[validHits].color = uColors[i];
 			hits[validHits].shaderType = uShaderTypes[i];
 			hits[validHits].layerType = uLayerTypes[i];
+
+			float alpha = 1.0;
+			if (uLayerTypes[i] == 1) // CONTEXT_LAYER
+			{
+				vec3 normalLeft =
+					texture(uNormTextures[i], TexCoords + vec2(-1.0 / uResolution.x, 0)).xyz;
+				vec3 normalRight =
+					texture(uNormTextures[i], TexCoords + vec2(1.0 / uResolution.x, 0)).xyz;
+				vec3 normalUp =
+					texture(uNormTextures[i], TexCoords + vec2(0, -1.0 / uResolution.y)).xyz;
+				vec3 normalDown =
+					texture(uNormTextures[i], TexCoords + vec2(0, 1.0 / uResolution.y)).xyz;
+
+				float curvature = length(norm - normalLeft) + length(norm - normalRight) +
+								  length(norm - normalUp) + length(norm - normalDown);
+				float curvatureScale = 1.0;
+				float scaledCurvature = min(curvature * curvatureScale, 0.7);
+
+				float dist = 999.0;
+				if (uMousePos.x >= 0.0 && uMousePos.y >= 0.0)
+				{
+					vec3 layerHotspot = texture(uPosTextures[i], uMousePos / uResolution).xyz;
+					if (length(layerHotspot) > 0.01)
+					{
+						dist = length(layerHotspot - pos);
+					}
+				}
+				float radialFactor = dist / hotspotRadius;
+
+				alpha = clamp(max(radialFactor, scaledCurvature), 0.0, 1.0);
+			}
+			hits[validHits].alpha = alpha;
+
 			validHits++;
 		}
 	}
@@ -136,15 +197,9 @@ void main()
 		}
 	}
 
-	hotspotPos = vec3(0.0);
-
-	if (uMousePos.x >= 0.0 && uMousePos.y >= 0.0)
+	if (validHits > 0)
 	{
-		vec3 mouseHit = texture(uPosTextures[0], uMousePos / uResolution).xyz;
-		if (length(mouseHit) > 0.01)
-		{
-			hotspotPos = mouseHit;
-		}
+		hits[0].alpha = 1.0;
 	}
 
 	vec4 finalColor = vec4(0.0);
@@ -153,14 +208,7 @@ void main()
 	{
 		vec3 color = applyShader(hits[i]);
 
-		float alpha = 1.0;
-
-		if (hits[i].layerType == 1)
-		{
-			alpha = getAlpha(hits[i]);
-		}
-
-		finalColor = mix(finalColor, vec4(color, 1.0), alpha);
+		finalColor = mix(finalColor, vec4(color, 1.0), hits[i].alpha);
 	}
 
 	FragColor = finalColor;
