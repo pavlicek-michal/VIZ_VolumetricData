@@ -58,8 +58,11 @@ struct VisualizationParams
 	float tfBias = 0.0f;
 
 	// CLEARVIEW
-	float hotspotRadius = 0.3f;
+	float hotspotRadius = 0.2f;
 	float curvatureScale = 0.5f;
+	int importanceMode = 0;
+	bool focusBorderEnabled = false;
+	glm::vec3 focusBorderColor = glm::vec3(0.2f, 0.2f, 0.2f);
 
 	glm::vec3 lightDirWorld = glm::normalize(glm::vec3(0.0f, 0.0f, -1.0f));
 	glm::vec3 lightPos = glm::vec3(2.0f, 2.0f, 2.0f);
