@@ -92,7 +92,8 @@ void main()
 
 	for (int i = 0; i < 512; i++)
 	{
-		if (i >= uNumSteps) break;
+		if (i >= uNumSteps)
+			break;
 
 		float rawDensity = texture(uVolumeData, currTex).r;
 
