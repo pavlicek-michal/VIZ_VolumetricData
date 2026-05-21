@@ -11,6 +11,7 @@ uniform vec2 uMousePos;
 uniform float uKt; // Bruckner depth
 uniform float uKs; // Bruckner sharpness
 uniform vec3 uLightDir;
+uniform int uNumSteps;
 
 struct Ray
 {
@@ -98,18 +99,19 @@ void main()
 	Hit hit = intersectAABB(ray, boxMin, boxMax);
 
 	// ray marching
-	const int numSteps = 128 * 8;
 	vec3 texStart = (hit.near - boxMin) / (boxMax - boxMin);
 
 	vec3 texEnd = (hit.far - boxMin) / (boxMax - boxMin);
-	vec3 texStep = (texEnd - texStart) / float(numSteps);
+	vec3 texStep = (texEnd - texStart) / float(uNumSteps);
 
 	vec3 currTex = texStart;
 	vec4 accumulatedColor = vec4(0.0);
 	float accumulatedColorImportance = 0.0; // for importance aware
 
-	for (int i = 0; i < numSteps; i++)
+	for (int i = 0; i < 512; i++)
 	{
+		if (i >= uNumSteps) break;
+
 		float rawDensity = texture(uVolumeData, currTex).r;
 
 		// Data are in range 0...3272 (as it is said in the slides), but OpenGL

@@ -43,6 +43,13 @@ void renderGUI(VisualizationParams &vizParams, std::vector<VolumeLayer> &activeL
 		ImGui::Separator();
 	}
 
+	// Ray marching parameters (not for ClearView)
+	if (vizParams.visualizationMode != CLEARVIEW)
+	{
+		ImGui::SliderInt("Num Steps", &vizParams.numSteps, 1, 512);
+		ImGui::Separator();
+	}
+
 	// ClearView-specific parameters
 	if (vizParams.visualizationMode == CLEARVIEW)
 	{
@@ -115,6 +122,19 @@ void renderGUI(VisualizationParams &vizParams, std::vector<VolumeLayer> &activeL
 			{
 				activeLayers.pop_back();
 			}
+		}
+	}
+
+	ImGui::Separator();
+	if (ImGui::CollapsingHeader("Light Controls"))
+	{
+		ImGui::SliderFloat("Light Dir X", &vizParams.lightDirWorld.x, -1.0f, 1.0f);
+		ImGui::SliderFloat("Light Dir Y", &vizParams.lightDirWorld.y, -1.0f, 1.0f);
+		ImGui::SliderFloat("Light Dir Z", &vizParams.lightDirWorld.z, -1.0f, 1.0f);
+
+		if (ImGui::Button("Normalize"))
+		{
+			vizParams.lightDirWorld = glm::normalize(vizParams.lightDirWorld);
 		}
 	}
 
