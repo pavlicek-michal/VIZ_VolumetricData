@@ -46,14 +46,11 @@ void renderGUI(VisualizationParams &vizParams, std::vector<VolumeLayer> &activeL
 	}
 
 	// Ray marching parameters (not for ClearView)
-	if (vizParams.visualizationMode != CLEARVIEW)
+	if (ImGui::CollapsingHeader("Ray Marching Parameters", ImGuiTreeNodeFlags_DefaultOpen))
 	{
-		if (ImGui::CollapsingHeader("Ray Marching Parameters", ImGuiTreeNodeFlags_DefaultOpen))
-		{
-			ImGui::SliderInt("Num Steps", &vizParams.numSteps, 1, 2048);
-		}
-		ImGui::Separator();
+		ImGui::SliderInt("Num Steps", &vizParams.numSteps, 1, 2048);
 	}
+	ImGui::Separator();
 
 	// PINTO Importance-Aware Parameters
 	if (vizParams.visualizationMode == IMPORTANCE)
