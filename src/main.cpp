@@ -308,6 +308,12 @@ int main()
 			glUniform1f(glGetUniformLocation(shaderProgram, "uKt"), vizParams.kt);
 			glUniform1f(glGetUniformLocation(shaderProgram, "uKs"), vizParams.ks);
 
+			// parameters for PINTO (Importance-Aware)
+			glUniform1f(glGetUniformLocation(shaderProgram, "uPintoImportanceSensitivity"),
+						vizParams.pintoImportanceSensitivity);
+			glUniform1f(glGetUniformLocation(shaderProgram, "uPintoVisibilityScale"),
+						vizParams.pintoVisibilityScale);
+
 			glActiveTexture(GL_TEXTURE1);
 			glBindTexture(GL_TEXTURE_1D, gfx.transferFunctionTexture);
 			glUniform1i(glGetUniformLocation(shaderProgram, "uTransferFunction"), 1);
@@ -325,7 +331,8 @@ int main()
 		}
 
 		// Render GUI
-		renderGUI(vizParams, activeLayers, ImGui::GetIO().Framerate, frameWidth, frameHeight);
+		renderGUI(vizParams, activeLayers, ImGui::GetIO().Framerate, frameWidth, frameHeight,
+				  SCR_WIDTH, SCR_HEIGHT);
 
 		glfwSwapBuffers(window);
 		glfwPollEvents();

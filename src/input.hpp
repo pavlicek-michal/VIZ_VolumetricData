@@ -64,6 +64,10 @@ struct VisualizationParams
 	bool focusBorderEnabled = false;
 	glm::vec3 focusBorderColor = glm::vec3(0.2f, 0.2f, 0.2f);
 
+	// PINTO (Importance-Aware)
+	float pintoImportanceSensitivity = 5.0f;
+	float pintoVisibilityScale = 1.0f;
+
 	// Ray marching
 	int numSteps = 256;
 

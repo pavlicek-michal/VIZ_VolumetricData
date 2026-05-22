@@ -7,7 +7,7 @@
 
 void initializeGUI(GLFWwindow *window);
 void renderGUI(VisualizationParams &vizParams, std::vector<VolumeLayer> &activeLayers, float fps,
-			   int frameWidth, int frameHeight);
+			   int frameWidth, int frameHeight, int screenWidth, int screenHeight);
 void shutdownGUI();
 
 #endif // GUI_HPP
