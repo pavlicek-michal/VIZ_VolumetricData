@@ -11,6 +11,9 @@ uniform vec2 uMousePos;
 uniform float uKt; // Bruckner depth
 uniform float uKs; // Bruckner sharpness
 uniform vec3 uLightDir;
+uniform int uNumSteps;
+uniform float uPintoImportanceSensitivity;
+uniform float uPintoVisibilityScale;
 
 struct Ray
 {
@@ -62,11 +65,35 @@ Hit intersectAABB(Ray ray, vec3 boxMin, vec3 boxMax)
 
 vec4 transferFunction(float d)
 {
-	if (d <= 0.24) // air/ noise
+	if (d < 0.20)
+	{
 		return vec4(0.0);
-	if (d <= 0.4) // skin
-		return vec4(0.8, 0.6, 0.4, 0.05);
-	return vec4(1.0, 1.0, 1.0, 0.8); // increased bone alpha
+	}
+
+	if (d <= 0.28)
+	{
+		float t = (d - 0.20) / (0.28 - 0.20);
+		vec3 color = mix(vec3(0.5, 0.1, 0.1), vec3(0.85, 0.55, 0.4), t);
+		return vec4(color, 0.12);
+	}
+
+	if (d <= 0.35)
+	{
+		float t = (d - 0.28) / (0.35 - 0.28);
+		vec3 color = mix(vec3(0.85, 0.55, 0.4), vec3(0.9, 0.35, 0.1), t);
+		return vec4(color, mix(0.12, 0.8, t));
+	}
+
+	if (d <= 0.85)
+	{
+		float t = (d - 0.35) / (0.85 - 0.35);
+		vec3 color = vec3(1.0, 1.0, 1.0);
+		return vec4(color, mix(0.8, 1.0, t));
+	}
+
+	float t = (d - 0.85) / (1.0 - 0.85);
+	vec3 color = vec3(1.0, 0.0, 1.0);
+	return vec4(color, 1.0);
 }
 
 vec3 phong(vec3 normal, vec3 lightDir, vec3 viewDir)
@@ -98,35 +125,35 @@ void main()
 	Hit hit = intersectAABB(ray, boxMin, boxMax);
 
 	// ray marching
-	const int numSteps = 128 * 8;
 	vec3 texStart = (hit.near - boxMin) / (boxMax - boxMin);
 
 	vec3 texEnd = (hit.far - boxMin) / (boxMax - boxMin);
-	vec3 texStep = (texEnd - texStart) / float(numSteps);
+	vec3 texStep = (texEnd - texStart) / float(uNumSteps);
 
 	vec3 currTex = texStart;
 	vec4 accumulatedColor = vec4(0.0);
 	float accumulatedColorImportance = 0.0; // for importance aware
 
-	for (int i = 0; i < numSteps; i++)
+	for (int i = 0; i < uNumSteps; i++)
 	{
 		float rawDensity = texture(uVolumeData, currTex).r;
-
 		// Data are in range 0...3272 (as it is said in the slides), but OpenGL
 		// loads them to 16bit (65536 values) variable
-		float density = rawDensity * (65535.0 / 3272.0); // 0 - 1 range
+		float density = (rawDensity * 65535.0) / 3272.0;
+		density = clamp(density, 0.0, 1.0);
+		vec4 color = transferFunction(density);
 
-		// Fetch color and opacity directly from the 1D texture
-		vec4 color = texture(uTransferFunction, density);
+		vec3 currentMarchingPos = mix(boxMin, boxMax, currTex);
 
 		// Empty space skipping
 		if (color.a > 0.01)
 		{
 			vec3 grad = computeGradient(currTex);
+
 			float gradMag = length(grad);
 
 			vec3 normal = normalize(grad);
-			vec3 viewDir = normalize(uCameraPos - vPos);
+			vec3 viewDir = normalize(uCameraPos - currentMarchingPos);
 			vec3 lightDir = normalize(viewDir + uLightDir);
 			vec3 phongColor = phong(normal, lightDir, viewDir);
 			color.rgb *= phongColor;
@@ -137,21 +164,35 @@ void main()
 #if defined(MODE_DVR)
 			// DVR - standard front-to-back, no alpha modification
 #elif defined(MODE_BRUCKNER)
-			vec3 L = normalize(uCameraPos - vPos);
+			vec3 L = viewDir;
 			vec3 N = (gradMag > 0.001) ? normalize(grad) : vec3(0.0, 0.0, 1.0);
 
 			// 1. Shading intensity
-			float shading = max(dot(N, L), 0.0);
+			float shading = clamp(length(phongColor) / sqrt(3.0), 0.0, 1.0);
 
 			// 2. Distance to eye point (normalized 0 to 1)
-			float distToEye = clamp(length(vPos - uCameraPos) / 3.0, 0.0, 1.0);
+			// Assuming object is centered at (0,0,0) and bounding box is roughly 1
+			// unit wide
+			float totalRayLength = length(hit.far - hit.near);
+			float currentPenetration =
+				length(currentMarchingPos - hit.near) / max(totalRayLength, 0.0001);
+			currentPenetration = clamp(currentPenetration, 0.0, 1.0);
 
-			// 3. Exponent term
-			float exponentBase = uKt * shading * (1.0 - distToEye) * (1.0 - accumulatedColor.a);
+			float lambda_t = 1.0;
+			if (density >= 0.87) // protects enamel from disappearing
+			{
+				lambda_t = 0.0;
+			}
+			// 3. The exponent term (Kt * shading * (1 - dist) * (1 - accumulatedColor.a))^Ks
+			float exponentBase = (uKt * lambda_t) * shading * (1.0 - currentPenetration) *
+								 (1.0 - accumulatedColor.a);
+
 			float exponent = pow(max(exponentBase, 0.0), uKs);
 
-			// 4. Modulate alpha
-			float modulation = pow(clamp(gradMag, 0.001, 0.99), exponent);
+			float normalizedGradMag = clamp(gradMag / 50.0, 0.0, 1.0);
+			// 4. Modulate alpha. Clamp gradMag to avoid pow(0, x) dropping alpha to
+			// absolute zero abruptly.
+			float modulation = pow(clamp(normalizedGradMag, 0.001, 1.0), exponent);
 
 			currentAlpha *= modulation;
 #elif defined(MODE_PINTO)
@@ -159,7 +200,7 @@ void main()
 
 			// find importance of current sample
 			// use gradient size (multiplied by constant 5)
-			float sampleImportance = gradMag * 5.0;
+			float sampleImportance = gradMag * uPintoImportanceSensitivity;
 
 			float m = 1.0; // modulation factor
 
@@ -167,7 +208,9 @@ void main()
 			if (sampleImportance > accumulatedColorImportance)
 			{
 				// how much required visibility the sample wants
-				float requiredVisibility = 1.0 - exp(accumulatedColorImportance - sampleImportance);
+				float requiredVisibility =
+					1.0 -
+					exp((accumulatedColorImportance - sampleImportance) * uPintoVisibilityScale);
 				float currentVisibility = 1.0 - accumulatedColor.a;
 
 				// if layers before block view, lower their opacity
@@ -201,7 +244,6 @@ void main()
 		if (accumulatedColor.a >= 0.95)
 			break;
 		currTex += texStep;
-
-		FragColor = vec4(accumulatedColor.rgb, 1.0);
 	}
+	FragColor = vec4(accumulatedColor.rgb, 1.0);
 }

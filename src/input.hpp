@@ -64,6 +64,13 @@ struct VisualizationParams
 	bool focusBorderEnabled = false;
 	glm::vec3 focusBorderColor = glm::vec3(0.2f, 0.2f, 0.2f);
 
+	// PINTO (Importance-Aware)
+	float pintoImportanceSensitivity = 5.0f;
+	float pintoVisibilityScale = 1.0f;
+
+	// Ray marching
+	int numSteps = 256;
+
 	glm::vec3 lightDirWorld = glm::normalize(glm::vec3(0.0f, 0.0f, -1.0f));
 	glm::vec3 lightPos = glm::vec3(2.0f, 2.0f, 2.0f);
 	float timeRotation = 2.9f;

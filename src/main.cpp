@@ -27,8 +27,8 @@
 
 extern MousePositon clickedMousePosition;
 
-const unsigned int SCR_WIDTH = 800;
-const unsigned int SCR_HEIGHT = 600;
+const unsigned int SCR_WIDTH = 1200;
+const unsigned int SCR_HEIGHT = 800;
 
 VisualizationParams vizParams;
 
@@ -252,6 +252,7 @@ int main()
 		glUniform3fv(cameraPosLoc, 1, glm::value_ptr(objectCameraPos));
 		glUniform2f(mousePosLoc, (float)currentMousePosition.x, (float)currentMousePosition.y);
 		glUniform3fv(lightDirLoc, 1, glm::value_ptr(objectLightDir));
+		glUniform1i(glGetUniformLocation(shaderProgram, "uNumSteps"), vizParams.numSteps);
 
 		if (vizParams.visualizationMode == CLEARVIEW)
 		{
@@ -288,6 +289,7 @@ int main()
 
 			glUseProgram(compositeProgram);
 
+			glUniform1i(glGetUniformLocation(compositeProgram, "uNumSteps"), vizParams.numSteps);
 			glUniform1i(glGetUniformLocation(compositeProgram, "uNumLayers"), activeLayers.size());
 
 			glUniform1f(glGetUniformLocation(compositeProgram, "uHotspotRadius"),
@@ -364,6 +366,12 @@ int main()
 			glUniform1f(glGetUniformLocation(shaderProgram, "uKt"), vizParams.kt);
 			glUniform1f(glGetUniformLocation(shaderProgram, "uKs"), vizParams.ks);
 
+			// parameters for PINTO (Importance-Aware)
+			glUniform1f(glGetUniformLocation(shaderProgram, "uPintoImportanceSensitivity"),
+						vizParams.pintoImportanceSensitivity);
+			glUniform1f(glGetUniformLocation(shaderProgram, "uPintoVisibilityScale"),
+						vizParams.pintoVisibilityScale);
+
 			glActiveTexture(GL_TEXTURE1);
 			glBindTexture(GL_TEXTURE_1D, gfx.transferFunctionTexture);
 			glUniform1i(glGetUniformLocation(shaderProgram, "uTransferFunction"), 1);
@@ -381,7 +389,8 @@ int main()
 		}
 
 		// Render GUI
-		renderGUI(vizParams, activeLayers, ImGui::GetIO().Framerate, frameWidth, frameHeight);
+		renderGUI(vizParams, activeLayers, ImGui::GetIO().Framerate, frameWidth, frameHeight,
+				  SCR_WIDTH, SCR_HEIGHT);
 
 		glfwSwapBuffers(window);
 		glfwPollEvents();

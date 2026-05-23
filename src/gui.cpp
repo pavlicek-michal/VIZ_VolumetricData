@@ -14,7 +14,7 @@ void initializeGUI(GLFWwindow *window)
 }
 
 void renderGUI(VisualizationParams &vizParams, std::vector<VolumeLayer> &activeLayers, float fps,
-			   int frameWidth, int frameHeight)
+			   int frameWidth, int frameHeight, int screenWidth, int screenHeight)
 {
 	ImGui_ImplOpenGL3_NewFrame();
 	ImGui_ImplGlfw_NewFrame();
@@ -37,33 +37,53 @@ void renderGUI(VisualizationParams &vizParams, std::vector<VolumeLayer> &activeL
 	// Bruckner-specific parameters
 	if (vizParams.visualizationMode == BRUCKNER)
 	{
-		ImGui::Text("Bruckner Parameters");
-		ImGui::SliderFloat("Kt (transmittance)", &vizParams.kt, 0.0f, 10.0f);
-		ImGui::SliderFloat("Ks (shadow)", &vizParams.ks, 0.0f, 10.0f);
+		if (ImGui::CollapsingHeader("Bruckner Parameters", ImGuiTreeNodeFlags_DefaultOpen))
+		{
+			ImGui::SliderFloat("Kt (transmittance)", &vizParams.kt, 1.5f, 6.0f);
+			ImGui::SliderFloat("Ks (shadow)", &vizParams.ks, 0.4f, 3.0f);
+		}
+		ImGui::Separator();
+	}
+
+	// Ray marching parameters (not for ClearView)
+	if (ImGui::CollapsingHeader("Ray Marching Parameters", ImGuiTreeNodeFlags_DefaultOpen))
+	{
+		ImGui::SliderInt("Num Steps", &vizParams.numSteps, 1, 2048);
+	}
+	ImGui::Separator();
+
+	// PINTO Importance-Aware Parameters
+	if (vizParams.visualizationMode == IMPORTANCE)
+	{
+		if (ImGui::CollapsingHeader("Importance-Aware (PINTO) Parameters",
+									ImGuiTreeNodeFlags_DefaultOpen))
+		{
+			ImGui::SliderFloat("Importance Sensitivity", &vizParams.pintoImportanceSensitivity,
+							   0.1f, 20.0f);
+			ImGui::SliderFloat("Visibility Scale", &vizParams.pintoVisibilityScale, 0.1f, 5.0f);
+		}
 		ImGui::Separator();
 	}
 
 	// ClearView-specific parameters
 	if (vizParams.visualizationMode == CLEARVIEW)
 	{
-		ImGui::Text("ClearView Parameters");
-		ImGui::Separator();
-
-		ImGui::SliderFloat("hotspotRadius", &vizParams.hotspotRadius, 0.1f, 0.5f);
-		ImGui::SliderFloat("curvatureScale", &vizParams.curvatureScale, 0.1f, 10.0f);
-
-		const char *importanceModes[] = {"Curvature-based", "Normal-Distance-based",
-										 "View-Distance-based"};
-		if (ImGui::Combo("Importance Mode", &vizParams.importanceMode, importanceModes,
-						 IM_ARRAYSIZE(importanceModes)))
+		if (ImGui::CollapsingHeader("ClearView Parameters", ImGuiTreeNodeFlags_DefaultOpen))
 		{
-			// vizParams.importanceMode = vizParams.importanceMode;
+			ImGui::SliderFloat("hotspotRadius", &vizParams.hotspotRadius, 0.1f, 0.5f);
+			ImGui::SliderFloat("curvatureScale", &vizParams.curvatureScale, 0.1f, 10.0f);
+
+			const char *importanceModes[] = {"Curvature-based", "Normal-Distance-based",
+											 "View-Distance-based"};
+			ImGui::Combo("Importance Mode", &vizParams.importanceMode, importanceModes,
+						 IM_ARRAYSIZE(importanceModes));
 		}
 
-		ImGui::Separator();
-		ImGui::Text("Focus Border");
-		ImGui::Checkbox("Enable Focus Border", &vizParams.focusBorderEnabled);
-		ImGui::ColorEdit3("Focus Border Color", &vizParams.focusBorderColor.r);
+		if (ImGui::CollapsingHeader("Focus Border", ImGuiTreeNodeFlags_DefaultOpen))
+		{
+			ImGui::Checkbox("Enable Focus Border", &vizParams.focusBorderEnabled);
+			ImGui::ColorEdit3("Focus Border Color", &vizParams.focusBorderColor.r);
+		}
 
 		if (ImGui::CollapsingHeader("Active Layers", ImGuiTreeNodeFlags_DefaultOpen))
 		{
@@ -119,10 +139,24 @@ void renderGUI(VisualizationParams &vizParams, std::vector<VolumeLayer> &activeL
 	}
 
 	ImGui::Separator();
+	if (ImGui::CollapsingHeader("Light Controls"))
+	{
+		ImGui::SliderFloat("Light Dir X", &vizParams.lightDirWorld.x, -1.0f, 1.0f);
+		ImGui::SliderFloat("Light Dir Y", &vizParams.lightDirWorld.y, -1.0f, 1.0f);
+		ImGui::SliderFloat("Light Dir Z", &vizParams.lightDirWorld.z, -1.0f, 1.0f);
+
+		if (ImGui::Button("Normalize"))
+		{
+			vizParams.lightDirWorld = glm::normalize(vizParams.lightDirWorld);
+		}
+	}
+
+	ImGui::Separator();
 	if (ImGui::CollapsingHeader("Debug Info"))
 	{
 		ImGui::Text("FPS: %.1f", fps);
-		ImGui::Text("Window Size: %d x %d", frameWidth, frameHeight);
+		ImGui::Text("Resolution: %d x %d", screenWidth, screenHeight);
+		ImGui::Text("Framebuffer: %d x %d", frameWidth, frameHeight);
 	}
 
 	ImGui::End();
