@@ -63,6 +63,7 @@ Hit intersectAABB(Ray ray, vec3 boxMin, vec3 boxMax)
 	return hit;
 }
 
+// UNUSED
 vec4 transferFunction(float d)
 {
 	if (d < 0.20)
@@ -141,7 +142,8 @@ void main()
 		// loads them to 16bit (65536 values) variable
 		float density = (rawDensity * 65535.0) / 3272.0;
 		density = clamp(density, 0.0, 1.0);
-		vec4 color = transferFunction(density);
+		// Fetch color and opacity directly from the 1D texture
+        vec4 color = texture(uTransferFunction, density);
 
 		vec3 currentMarchingPos = mix(boxMin, boxMax, currTex);
 
