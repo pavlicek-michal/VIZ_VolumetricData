@@ -143,7 +143,7 @@ void main()
 		float density = (rawDensity * 65535.0) / 3272.0;
 		density = clamp(density, 0.0, 1.0);
 		// Fetch color and opacity directly from the 1D texture
-        vec4 color = texture(uTransferFunction, density);
+		vec4 color = texture(uTransferFunction, density);
 
 		vec3 currentMarchingPos = mix(boxMin, boxMax, currTex);
 
