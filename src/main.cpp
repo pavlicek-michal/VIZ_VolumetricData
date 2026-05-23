@@ -32,6 +32,51 @@ const unsigned int SCR_HEIGHT = 600;
 
 VisualizationParams vizParams;
 
+void updateTransferFunctionTexture(GLuint textureID, const std::vector<TFPoint> &points)
+{
+	const int TF_SIZE = 256;
+	std::vector<float> tfData(TF_SIZE * 4, 0.0f);
+
+	for (int i = 0; i < TF_SIZE; ++i)
+	{
+		float t = (float)i / (float)(TF_SIZE - 1); // Current position 0.0 - 1.0
+
+		// Find the two points that surround the current position 't'
+		TFPoint left = points.front();
+		TFPoint right = points.back();
+
+		for (size_t p = 0; p < points.size() - 1; ++p)
+		{
+			if (t >= points[p].value && t <= points[p + 1].value)
+			{
+				left = points[p];
+				right = points[p + 1];
+				break;
+			}
+		}
+
+		// Interpolate between left and right points
+		float range = right.value - left.value;
+		float mixFactor = (range > 0.0001f) ? (t - left.value) / range : 0.0f;
+
+		glm::vec4 interpolatedColor = glm::mix(left.color, right.color, mixFactor);
+
+		tfData[i * 4 + 0] = interpolatedColor.r;
+		tfData[i * 4 + 1] = interpolatedColor.g;
+		tfData[i * 4 + 2] = interpolatedColor.b;
+		tfData[i * 4 + 3] = interpolatedColor.a;
+	}
+
+	// Upload new data to GPU
+	glBindTexture(GL_TEXTURE_1D, textureID);
+	glTexImage1D(GL_TEXTURE_1D, 0, GL_RGBA, TF_SIZE, 0, GL_RGBA, GL_FLOAT, tfData.data());
+
+	// Set texture parameters
+	glTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+}
+
 int main()
 {
 	if (!glfwInit())
@@ -81,6 +126,19 @@ int main()
 	GraphicsResources gfx =
 		createGraphicsResources(volume.get(), activeLayers.size(), SCR_WIDTH, SCR_HEIGHT);
 
+	// TRANSFER FUNCTION SETUP
+	// Define initial control points
+	std::vector<TFPoint> tfPoints = {
+		{0.00f, glm::vec4(0.0f, 0.0f, 0.0f, 0.0f)},
+		{0.24f, glm::vec4(0.0f, 0.0f, 0.0f, 0.0f)},	 // Air / Noise
+		{0.25f, glm::vec4(0.8f, 0.6f, 0.4f, 0.05f)}, // Skin start
+		{0.40f, glm::vec4(0.8f, 0.6f, 0.4f, 0.05f)}, // Skin end
+		{0.41f, glm::vec4(1.0f, 1.0f, 1.0f, 0.8f)},	 // Bone start
+		{1.00f, glm::vec4(1.0f, 1.0f, 1.0f, 0.8f)}	 // Bone end
+	};
+
+	// Generate and upload the 1D texture to the GPU
+	updateTransferFunctionTexture(gfx.transferFunctionTexture, tfPoints);
 	// SHADERS
 	ShaderPrograms shaderPrograms = createShaderPrograms();
 	GLuint dvrProgram = shaderPrograms.dvr;

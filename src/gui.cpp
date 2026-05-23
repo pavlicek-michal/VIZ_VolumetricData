@@ -38,8 +38,8 @@ void renderGUI(VisualizationParams &vizParams, std::vector<VolumeLayer> &activeL
 	if (vizParams.visualizationMode == BRUCKNER)
 	{
 		ImGui::Text("Bruckner Parameters");
-		ImGui::SliderFloat("Kt (transmittance)", &vizParams.kt, 0.0f, 3.0f);
-		ImGui::SliderFloat("Ks (shadow)", &vizParams.ks, 0.0f, 2.0f);
+		ImGui::SliderFloat("Kt (transmittance)", &vizParams.kt, 0.0f, 10.0f);
+		ImGui::SliderFloat("Ks (shadow)", &vizParams.ks, 0.0f, 10.0f);
 		ImGui::Separator();
 	}
 

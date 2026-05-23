@@ -5,6 +5,16 @@
 #include <memory>
 #include <vector>
 
+#include <glm/glm.hpp>
+#include <vector>
+
+// point for the transfer function
+struct TFPoint
+{
+	float value;	 // density
+	glm::vec4 color; // color at that density
+};
+
 struct VolumeData;
 
 struct GraphicsResources
