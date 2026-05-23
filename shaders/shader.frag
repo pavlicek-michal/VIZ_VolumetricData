@@ -116,9 +116,8 @@ void main()
 		// loads them to 16bit (65536 values) variable
 		float density = rawDensity * (65535.0 / 3272.0); // 0 - 1 range
 
-
-        // Fetch color and opacity directly from the 1D texture
-        vec4 color = texture(uTransferFunction, density);
+		// Fetch color and opacity directly from the 1D texture
+		vec4 color = texture(uTransferFunction, density);
 
 		// Empty space skipping
 		if (color.a > 0.01)
@@ -138,23 +137,23 @@ void main()
 #if defined(MODE_DVR)
 			// DVR - standard front-to-back, no alpha modification
 #elif defined(MODE_BRUCKNER)
-vec3 L = normalize(uCameraPos - vPos);
-            vec3 N = (gradMag > 0.001) ? normalize(grad) : vec3(0.0, 0.0, 1.0);
+			vec3 L = normalize(uCameraPos - vPos);
+			vec3 N = (gradMag > 0.001) ? normalize(grad) : vec3(0.0, 0.0, 1.0);
 
-            // 1. Shading intensity
-            float shading = max(dot(N, L), 0.0);
+			// 1. Shading intensity
+			float shading = max(dot(N, L), 0.0);
 
-            // 2. Distance to eye point (normalized 0 to 1)
-            float distToEye = clamp(length(vPos - uCameraPos) / 3.0, 0.0, 1.0);
+			// 2. Distance to eye point (normalized 0 to 1)
+			float distToEye = clamp(length(vPos - uCameraPos) / 3.0, 0.0, 1.0);
 
-            // 3. Exponent term
-            float exponentBase = uKt * shading * (1.0 - distToEye) * (1.0 - accumulatedColor.a);
-            float exponent = pow(max(exponentBase, 0.0), uKs);
+			// 3. Exponent term
+			float exponentBase = uKt * shading * (1.0 - distToEye) * (1.0 - accumulatedColor.a);
+			float exponent = pow(max(exponentBase, 0.0), uKs);
 
-            // 4. Modulate alpha
-            float modulation = pow(clamp(gradMag, 0.001, 0.99), exponent);
+			// 4. Modulate alpha
+			float modulation = pow(clamp(gradMag, 0.001, 0.99), exponent);
 
-            currentAlpha *= modulation;
+			currentAlpha *= modulation;
 #elif defined(MODE_PINTO)
 			// IMPORTANCE-AWARE
 
