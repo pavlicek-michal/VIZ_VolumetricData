@@ -4,6 +4,8 @@
 #include "clearview.hpp"
 #include "input.hpp"
 #include <GLFW/glfw3.h>
+#include <algorithm> // for sorting
+#include <glm/gtc/type_ptr.hpp>
 
 void initializeGUI(GLFWwindow *window);
 void renderGUI(VisualizationParams &vizParams, std::vector<VolumeLayer> &activeLayers, float fps,

@@ -127,18 +127,17 @@ int main()
 		createGraphicsResources(volume.get(), activeLayers.size(), SCR_WIDTH, SCR_HEIGHT);
 
 	// TRANSFER FUNCTION SETUP
-	// Define initial control points
-	std::vector<TFPoint> tfPoints = {
-		{0.00f, glm::vec4(0.0f, 0.0f, 0.0f, 0.0f)},
-		{0.24f, glm::vec4(0.0f, 0.0f, 0.0f, 0.0f)},	 // Air / Noise
-		{0.25f, glm::vec4(0.8f, 0.6f, 0.4f, 0.05f)}, // Skin start
-		{0.40f, glm::vec4(0.8f, 0.6f, 0.4f, 0.05f)}, // Skin end
-		{0.41f, glm::vec4(1.0f, 1.0f, 1.0f, 0.8f)},	 // Bone start
-		{1.00f, glm::vec4(1.0f, 1.0f, 1.0f, 0.8f)}	 // Bone end
-	};
+	vizParams.tfPoints.clear();
+	vizParams.tfPoints.push_back({0.00f, glm::vec4(0.0f, 0.0f, 0.0f, 0.0f)});
+	vizParams.tfPoints.push_back({0.24f, glm::vec4(0.0f, 0.0f, 0.0f, 0.0f)});  // Air / Noise
+	vizParams.tfPoints.push_back({0.25f, glm::vec4(0.8f, 0.6f, 0.4f, 0.05f)}); // Skin start
+	vizParams.tfPoints.push_back({0.40f, glm::vec4(0.8f, 0.6f, 0.4f, 0.05f)}); // Skin end
+	vizParams.tfPoints.push_back({0.41f, glm::vec4(1.0f, 1.0f, 1.0f, 0.8f)});  // Bone start
+	vizParams.tfPoints.push_back({1.00f, glm::vec4(1.0f, 1.0f, 1.0f, 0.8f)});  // Bone end
 
-	// Generate and upload the 1D texture to the GPU
-	updateTransferFunctionTexture(gfx.transferFunctionTexture, tfPoints);
+	// Generate initial texture
+	updateTransferFunctionTexture(gfx.transferFunctionTexture, vizParams.tfPoints);
+
 	// SHADERS
 	ShaderPrograms shaderPrograms = createShaderPrograms();
 	GLuint dvrProgram = shaderPrograms.dvr;
@@ -173,7 +172,7 @@ int main()
 		float fboMouseX = (float)currentMousePosition.x * ((float)SCR_WIDTH / (float)windowWidth);
 		float fboMouseY = (float)currentMousePosition.y * ((float)SCR_HEIGHT / (float)windowHeight);
 
-		// 2. Invert Y for OpenGL (bottom-left origin)
+		// Invert Y for OpenGL
 		fboMouseY = (float)SCR_HEIGHT - fboMouseY;
 
 		// fancy math because i use retina macbook apparently, which uses some scaling
@@ -227,20 +226,6 @@ int main()
 		glm::vec3 objectCameraPos = glm::vec3(glm::inverse(model) * glm::vec4(cameraPos, 1.0f));
 		glm::vec3 objectLightDir =
 			glm::normalize(glm::vec3(glm::inverse(model) * glm::vec4(lightDirWorld, 0.0f)));
-
-		// float timeRotation = vizParams.timeRotation;
-		// float timeRotation = (float)glfwGetTime() * 0.5f;
-		// model = glm::rotate(model, timeRotation, glm::vec3(0.0f, 1.0f, 0.0f));
-		// model = glm::rotate(model, glm::radians(90.0f), glm::vec3(1.0f, 0.0f, 0.0f));
-		// glm::mat4 view =
-		// 	glm::lookAt(cameraPos, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
-		// glm::mat4 projection = glm::perspective(
-		// 	glm::radians(45.0f), (float)frameWidth / (float)frameHeight, 0.1f, 100.0f);
-		// glm::mat4 mvp = projection * view * model;
-
-		// glm::vec3 objectCameraPos = glm::vec3(glm::inverse(model) * glm::vec4(cameraPos, 1.0f));
-		// glm::vec3 objectLightDir =
-		// 	glm::normalize(glm::vec3(glm::inverse(model) * glm::vec4(lightDirWorld, 0.0f)));
 
 		int mvpLoc = glGetUniformLocation(shaderProgram, "uMVP");
 		int cameraPosLoc = glGetUniformLocation(shaderProgram, "uCameraPos");
@@ -361,12 +346,11 @@ int main()
 			glEnable(GL_DEPTH_TEST);
 
 			// UNIFORMS
-
 			// parameters for Bruckner
 			glUniform1f(glGetUniformLocation(shaderProgram, "uKt"), vizParams.kt);
 			glUniform1f(glGetUniformLocation(shaderProgram, "uKs"), vizParams.ks);
 
-			// parameters for PINTO (Importance-Aware)
+			// parameters for PINTO aka Importance-Aware
 			glUniform1f(glGetUniformLocation(shaderProgram, "uPintoImportanceSensitivity"),
 						vizParams.pintoImportanceSensitivity);
 			glUniform1f(glGetUniformLocation(shaderProgram, "uPintoVisibilityScale"),
@@ -375,8 +359,6 @@ int main()
 			glActiveTexture(GL_TEXTURE1);
 			glBindTexture(GL_TEXTURE_1D, gfx.transferFunctionTexture);
 			glUniform1i(glGetUniformLocation(shaderProgram, "uTransferFunction"), 1);
-
-			/////////
 
 			// load the texture into the shader
 			glActiveTexture(GL_TEXTURE0);
@@ -392,6 +374,10 @@ int main()
 		renderGUI(vizParams, activeLayers, ImGui::GetIO().Framerate, frameWidth, frameHeight,
 				  SCR_WIDTH, SCR_HEIGHT);
 
+		if (vizParams.tfChanged)
+		{ // if user updated the TF
+			updateTransferFunctionTexture(gfx.transferFunctionTexture, vizParams.tfPoints);
+		}
 		glfwSwapBuffers(window);
 		glfwPollEvents();
 	}

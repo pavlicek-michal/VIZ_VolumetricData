@@ -45,12 +45,85 @@ void renderGUI(VisualizationParams &vizParams, std::vector<VolumeLayer> &activeL
 		ImGui::Separator();
 	}
 
-	// Ray marching parameters (not for ClearView)
+	// Ray marching parameters -not for ClearView
 	if (ImGui::CollapsingHeader("Ray Marching Parameters", ImGuiTreeNodeFlags_DefaultOpen))
 	{
 		ImGui::SliderInt("Num Steps", &vizParams.numSteps, 1, 2048);
 	}
 	ImGui::Separator();
+	ImGui::SeparatorText("Transfer Function");
+
+	vizParams.tfChanged = false;
+
+	for (int i = 0; i < vizParams.tfPoints.size(); ++i)
+	{
+		ImGui::PushID(i); // PushID ensures ImGui differentiates between elements in a loop
+
+		// Density Slider
+		//  prevent moving the (0.0) and (1.0) boundaries
+		if (i > 0 && i < vizParams.tfPoints.size() - 1)
+		{
+			// Keep the UI slider fixed between 0.0 and 1.0 to prevent ImGui mouse mapping glitches
+			if (ImGui::SliderFloat("Density", &vizParams.tfPoints[i].value, 0.0f, 1.0f))
+			{
+				vizParams.tfChanged = true;
+			}
+
+			// Manually clamp the value to not cross neighbors
+			float minDensity = vizParams.tfPoints[i - 1].value;
+			float maxDensity = vizParams.tfPoints[i + 1].value;
+
+			if (vizParams.tfPoints[i].value < minDensity)
+			{
+				vizParams.tfPoints[i].value = minDensity;
+			}
+			if (vizParams.tfPoints[i].value > maxDensity)
+			{
+				vizParams.tfPoints[i].value = maxDensity;
+			}
+		}
+		else
+		{
+			// display boundary points as read-only
+			ImGui::Text("Density: %.2f (Boundary)", vizParams.tfPoints[i].value);
+		}
+
+		// color picker
+		if (ImGui::ColorEdit4("Color", glm::value_ptr(vizParams.tfPoints[i].color),
+							  ImGuiColorEditFlags_AlphaBar))
+		{
+			vizParams.tfChanged = true;
+		}
+
+		// remove Button
+		if (i > 0 && i < vizParams.tfPoints.size() - 1)
+		{
+			ImGui::SameLine();
+			if (ImGui::Button("Remove"))
+			{
+				vizParams.tfPoints.erase(vizParams.tfPoints.begin() + i);
+				vizParams.tfChanged = true;
+				ImGui::PopID();
+				break; // Break the loop to avoid invalid iterators, UI will redraw next frame
+			}
+		}
+
+		ImGui::PopID();
+		ImGui::Separator();
+	}
+
+	// add button
+	if (ImGui::Button("Add Point"))
+	{
+		// add a new white point in the middle
+		vizParams.tfPoints.push_back({0.5f, glm::vec4(1.0f, 1.0f, 1.0f, 0.5f)});
+
+		// sort ONLY when a new point is added
+		std::sort(vizParams.tfPoints.begin(), vizParams.tfPoints.end(),
+				  [](const TFPoint &a, const TFPoint &b) { return a.value < b.value; });
+
+		vizParams.tfChanged = true;
+	}
 
 	// PINTO Importance-Aware Parameters
 	if (vizParams.visualizationMode == IMPORTANCE)

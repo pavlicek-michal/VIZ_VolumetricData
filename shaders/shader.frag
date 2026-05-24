@@ -63,7 +63,7 @@ Hit intersectAABB(Ray ray, vec3 boxMin, vec3 boxMax)
 	return hit;
 }
 
-// UNUSED
+// UNUSED, obsolete
 vec4 transferFunction(float d)
 {
 	if (d < 0.20)

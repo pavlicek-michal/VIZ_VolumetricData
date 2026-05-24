@@ -14,6 +14,12 @@ extern float cameraDistance;
 extern float cameraYaw;
 extern float cameraPitch;
 
+struct TFPoint
+{
+	float value;	 // density value
+	glm::vec4 color; // color at this density
+};
+
 void cursor_position_callback(GLFWwindow *window, double xpos, double ypos);
 void scroll_callback(GLFWwindow *window, double xoffset, double yoffset);
 
@@ -74,6 +80,9 @@ struct VisualizationParams
 	glm::vec3 lightDirWorld = glm::normalize(glm::vec3(0.0f, 0.0f, -1.0f));
 	glm::vec3 lightPos = glm::vec3(2.0f, 2.0f, 2.0f);
 	float timeRotation = 2.9f;
+
+	std::vector<TFPoint> tfPoints;
+	bool tfChanged = false; // to tell main() to update the GPU texture
 };
 
 struct ImGuiIO;

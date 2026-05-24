@@ -1,32 +1,35 @@
 #ifndef __COMMON_HPP__
 #define __COMMON_HPP__
 
-#include <string>
-#include <iostream>
 #include <format>
-#include <string_view>
 #include <fstream>
+#include <iostream>
 #include <sstream>
+#include <string>
+#include <string_view>
+
+#include <glm/glm.hpp>
 
 const int NUM_SLICES = 113;
 const int SLICE_IMAGE_WIDTH = 256;
 const int SLICE_IMAGE_HEIGHT = 256;
-constexpr std::string_view FILENAME_TEMPLATE = "data/cthead-16bit{:03}.png"; // needed cause std::format needs "" directly otherwise
+constexpr std::string_view FILENAME_TEMPLATE =
+	"data/cthead-16bit{:03}.png"; // needed cause std::format needs "" directly otherwise
 
 enum class LogStatus
 {
-    SUCCESS,
-    ERROR,
-    INFO,
-    WARNING
+	SUCCESS,
+	ERROR,
+	INFO,
+	WARNING
 };
 enum class LogSystem
 {
-    IO,
-    GPU,
-    APP,
-    UI,
-    SHADER
+	IO,
+	GPU,
+	APP,
+	UI,
+	SHADER
 };
 
 #define RESET "\033[0m"
@@ -39,9 +42,9 @@ enum class LogSystem
 
 struct StatusVisuals
 {
-    std::string label;
-    std::string color;
-    std::string emoji;
+	std::string label;
+	std::string color;
+	std::string emoji;
 };
 
 /**
